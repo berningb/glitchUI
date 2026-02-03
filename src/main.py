@@ -12,6 +12,7 @@ import string
 import uuid
 import tkinter as tk
 from tkinter import ttk, filedialog
+import customtkinter as ctk
 import logging
 
 # =============================================================================
@@ -46,8 +47,8 @@ if OBFUSCATION_ENABLED:
     _random_name = ''.join(random.choices(string.ascii_letters, k=_name_length))
     APP_NAME = f"{_random_name} {VERSION}"
 else:
-    _random_name = "QD"
-    APP_NAME = f"QD {VERSION}"
+    _random_name = "fiishy"
+    APP_NAME = f"fiishy {VERSION}"
 
 def rename_self_and_restart():
     """Rename the running EXE to match the random app name.
@@ -277,16 +278,18 @@ class MainApp:
         # Force show in taskbar despite overrideredirect
         self.root.after(10, self._fix_taskbar)
 
-        # Dark mode colors (dark greys) - will be updated from config later
+        # Modern ocean-themed colors for fiishy
         self.colors = {
-            'bg': '#1e1e1e',
-            'bg_light': '#2d2d2d',
-            'accent': '#3c3c3c',
-            'text': '#e0e0e0',
-            'text_dim': '#808080',
-            'highlight': '#e94560',
-            'success': '#00d26a',
-            'warning': '#ff9f1c'
+            'bg': '#0a1628',           # Deep ocean blue
+            'bg_light': '#162d4a',     # Lighter ocean blue
+            'accent': '#1e3a5f',       # Mid ocean blue
+            'text': '#e8f4f8',         # Light cyan text
+            'text_dim': '#7a9cb5',     # Muted blue-grey
+            'highlight': '#00d4ff',    # Bright cyan
+            'success': '#00ff88',      # Bright green
+            'warning': '#ffd700',      # Gold/yellow
+            'recorded': '#00ff88',     # Green for recorded
+            'not_recorded': '#ffd700'  # Yellow for not recorded
         }
 
         # Apply dark theme (will be reapplied after config loads)
@@ -633,6 +636,82 @@ class MainApp:
             self.tray_icon = None
         self.root.after(0, self.on_close)
 
+    def _is_action_recorded(self, action_type):
+        """Check if an action has been recorded"""
+        if action_type == 'dc_both':
+            return bool(self.config.get("dc_both_hotkey", ""))
+        elif action_type == 'triggernade':
+            has_hotkey = bool(self.config.get("triggernade_hotkey", ""))
+            has_drag = self.config.get("trig_drag_start") and self.config.get("trig_drag_end")
+            return has_hotkey and has_drag
+        elif action_type == 'mine':
+            has_hotkey = bool(self.config.get("mine_hotkey", ""))
+            has_drag = self.config.get("mine_drag_start") and self.config.get("mine_drag_end")
+            return has_hotkey and has_drag
+        elif action_type == 'stop':
+            return True  # Always true since ESC is hard-coded
+        return False
+    
+    def _update_record_button_color(self, button, action_type):
+        """Update button color based on recording status - green if recorded, yellow if not"""
+        is_recorded = self._is_action_recorded(action_type)
+        color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+        try:
+            # For ttk buttons, configure via style
+            style_name = f'{action_type.capitalize()}.Record.TButton'
+            style = ttk.Style()
+            style.configure(style_name, background=color, foreground='#000000')
+            button.configure(style=style_name)
+        except:
+            pass
+    
+    def _update_all_indicators(self):
+        """Update all recording indicators (green if recorded, yellow if not)"""
+        try:
+            # Update DC Both indicator
+            if hasattr(self, 'dc_both_indicator'):
+                is_recorded = self._is_action_recorded('dc_both')
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.dc_both_indicator.delete('all')
+                self.dc_both_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+            
+            # Update Triggernade keybind indicator
+            if hasattr(self, 'trig_keybind_indicator'):
+                is_recorded = bool(self.config.get("triggernade_hotkey", ""))
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.trig_keybind_indicator.delete('all')
+                self.trig_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+            
+            # Update Triggernade action indicator
+            if hasattr(self, 'trig_indicator'):
+                is_recorded = self._is_action_recorded('triggernade')
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.trig_indicator.delete('all')
+                self.trig_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+            
+            # Update Mine keybind indicator
+            if hasattr(self, 'mine_keybind_indicator'):
+                is_recorded = bool(self.config.get("mine_hotkey", ""))
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.mine_keybind_indicator.delete('all')
+                self.mine_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+            
+            # Update Mine action indicator
+            if hasattr(self, 'mine_indicator'):
+                is_recorded = self._is_action_recorded('mine')
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.mine_indicator.delete('all')
+                self.mine_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+            
+            # Update Stop indicator
+            if hasattr(self, 'stop_indicator'):
+                is_recorded = self._is_action_recorded('stop')
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                self.stop_indicator.delete('all')
+                self.stop_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+        except Exception as e:
+            print(f"[ERROR] Failed to update indicators: {e}")
+
     def setup_dark_theme(self):
         """Configure ttk styles for dark mode"""
         style = ttk.Style()
@@ -909,6 +988,14 @@ class MainApp:
         # Quick DC row
         dc_both_frame = ttk.Frame(frame)
         dc_both_frame.pack(fill='x', padx=10, pady=5)
+        
+        # Recording indicator (green/yellow dot)
+        is_recorded = self._is_action_recorded('dc_both')
+        indicator_color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+        self.dc_both_indicator = tk.Canvas(dc_both_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.dc_both_indicator.pack(side='left', padx=(0, 5))
+        self.dc_both_indicator.create_oval(2, 2, 10, 10, fill=indicator_color, outline='')
+        
         dc_both_info = ttk.Label(dc_both_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
         dc_both_info.pack(side='left', padx=(0, 5))
         self._add_tooltip(dc_both_info, "Disconnects both incoming and outgoing packets.\nUse this for most duplication methods.")
@@ -917,36 +1004,76 @@ class MainApp:
         self.dc_both_hotkey_entry = tk.Entry(dc_both_frame, textvariable=self.dc_both_hotkey_var, width=15, state="readonly",
                                             bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.dc_both_hotkey_entry.pack(side='left', padx=5)
-        self.dc_both_record_btn = ttk.Button(dc_both_frame, text="Set", width=6, command=self.start_recording_dc_both)
+        self.dc_both_record_btn = ttk.Button(dc_both_frame, text="Record", width=8, command=self.start_recording_dc_both)
         self.dc_both_record_btn.pack(side='left')
 
         # Triggernade row
         trig_frame = ttk.Frame(frame)
         trig_frame.pack(fill='x', padx=10, pady=5)
+        
+        # Recording indicator (green/yellow dot) - for keybind
+        is_keybind_recorded = bool(self.config.get("triggernade_hotkey", ""))
+        keybind_color = self.colors['recorded'] if is_keybind_recorded else self.colors['not_recorded']
+        self.trig_keybind_indicator = tk.Canvas(trig_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.trig_keybind_indicator.pack(side='left', padx=(0, 5))
+        self.trig_keybind_indicator.create_oval(2, 2, 10, 10, fill=keybind_color, outline='')
+        
         trig_info = ttk.Label(trig_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
         trig_info.pack(side='left', padx=(0, 5))
         self._add_tooltip(trig_info, "Record drag path from item slot to ground.\n\nMake sure inventory is full of items you're NOT duping (e.g. stacks of 1 ammo).\nFill safe pockets as well.\n\nQuick use slots must be empty EXCEPT item you're duping in first slot.\nEven utility slots must be empty.\n\nThen press Q to bring out wolfpack/triggernade/leaper pulse unit/other grenade and hit hotkey.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.\n\nTRIGGERNADES: Start with stack of 3 in first quick use slot - if it fails 2x it keeps going.\nTriggernades are unique: when picked up they return to the same stack.")
         ttk.Label(trig_frame, text="Throwable", width=12, anchor='w').pack(side='left', padx=(0, 10))
+        
+        # Keybind entry and button
         self.triggernade_hotkey_var = tk.StringVar(value=self.config.get("triggernade_hotkey", ""))
-        self.triggernade_hotkey_entry = tk.Entry(trig_frame, textvariable=self.triggernade_hotkey_var, width=15, state="readonly",
+        self.triggernade_hotkey_entry = tk.Entry(trig_frame, textvariable=self.triggernade_hotkey_var, width=12, state="readonly",
                                                bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.triggernade_hotkey_entry.pack(side='left', padx=5)
-        self.triggernade_record_btn = ttk.Button(trig_frame, text="Set", width=6, command=self.start_recording_triggernade)
-        self.triggernade_record_btn.pack(side='left')
+        self.triggernade_record_btn = ttk.Button(trig_frame, text="Keybind", width=7, command=self.start_recording_triggernade)
+        self.triggernade_record_btn.pack(side='left', padx=(0, 10))
+        
+        # Action recording indicator and button
+        is_action_recorded = self._is_action_recorded('triggernade')
+        action_color = self.colors['recorded'] if is_action_recorded else self.colors['not_recorded']
+        self.trig_indicator = tk.Canvas(trig_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.trig_indicator.pack(side='left', padx=(0, 5))
+        self.trig_indicator.create_oval(2, 2, 10, 10, fill=action_color, outline='')
+        
+        self.trig_drag_btn = ttk.Button(trig_frame, text="Action", width=7, command=self.start_recording_triggernade_drag)
+        self.trig_drag_btn.pack(side='left')
 
         # Mine row
         mine_frame = ttk.Frame(frame)
         mine_frame.pack(fill='x', padx=10, pady=5)
+        
+        # Recording indicator (green/yellow dot) - for keybind
+        is_keybind_recorded = bool(self.config.get("mine_hotkey", ""))
+        keybind_color = self.colors['recorded'] if is_keybind_recorded else self.colors['not_recorded']
+        self.mine_keybind_indicator = tk.Canvas(mine_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.mine_keybind_indicator.pack(side='left', padx=(0, 5))
+        self.mine_keybind_indicator.create_oval(2, 2, 10, 10, fill=keybind_color, outline='')
+        
         mine_info = ttk.Label(mine_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
         mine_info.pack(side='left', padx=(0, 5))
         self._add_tooltip(mine_info, "Record drag path from mine slot to ground.\nIf using SURVIVOR AUGMENT: record drag from UTILITY SLOT or it won't work.\n\nCOOK TIME: The use circle should be ALMOST full when inventory opens.\n- If mine deploys before/while opening inventory: reduce cook time\n- Make small adjustments until circle is mostly full on open\n\nDELAY BEFORE DC: Make very light adjustments if still not working.\n\nRECONNECT TO CLICK: If mine drops from inventory but duplicate doesn't place,\nadjust this timing in small increments either direction. Watch for consistency.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.")
         ttk.Label(mine_frame, text="Deployable", width=12, anchor='w').pack(side='left', padx=(0, 10))
+        
+        # Keybind entry and button
         self.mine_hotkey_var = tk.StringVar(value=self.config.get("mine_hotkey", ""))
-        self.mine_hotkey_entry = tk.Entry(mine_frame, textvariable=self.mine_hotkey_var, width=15, state="readonly",
+        self.mine_hotkey_entry = tk.Entry(mine_frame, textvariable=self.mine_hotkey_var, width=12, state="readonly",
                                          bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.mine_hotkey_entry.pack(side='left', padx=5)
-        self.mine_record_btn = ttk.Button(mine_frame, text="Set", width=6, command=self.start_recording_mine)
-        self.mine_record_btn.pack(side='left')
+        self.mine_record_btn = ttk.Button(mine_frame, text="Keybind", width=7, command=self.start_recording_mine)
+        self.mine_record_btn.pack(side='left', padx=(0, 10))
+        
+        # Action recording indicator and button
+        is_action_recorded = self._is_action_recorded('mine')
+        action_color = self.colors['recorded'] if is_action_recorded else self.colors['not_recorded']
+        self.mine_indicator = tk.Canvas(mine_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.mine_indicator.pack(side='left', padx=(0, 5))
+        self.mine_indicator.create_oval(2, 2, 10, 10, fill=action_color, outline='')
+        
+        self.mine_drag_btn = ttk.Button(mine_frame, text="Action", width=7, command=self.start_recording_mine_drag)
+        self.mine_drag_btn.pack(side='left')
 
         # Initialize hidden timing variables and other variables that are still needed by the backend
         # DC Both button (hidden from UI but needed for backend)
@@ -1048,16 +1175,19 @@ class MainApp:
         self.mine_status_label = ttk.Label(frame, textvariable=self.mine_status_var, style='Dim.TLabel')
         self.mine_status_label.pack_forget()
 
-        # Stop All row
+        # Stop All - HIDDEN (always uses ESC key, hard-coded)
         stop_frame = ttk.Frame(frame)
-        stop_frame.pack(fill='x', padx=10, pady=5)
-        ttk.Label(stop_frame, text="Stop All", width=20, anchor='w').pack(side='left', padx=(20, 10))
-        self.stop_hotkey_var = tk.StringVar(value=self.config.get("stop_hotkey", "esc"))
+        # Don't pack the frame - keep it hidden
+        
+        # Force stop hotkey to always be "esc"
+        self.stop_hotkey_var = tk.StringVar(value="esc")
         self.stop_hotkey_entry = tk.Entry(stop_frame, textvariable=self.stop_hotkey_var, width=15, state="readonly",
                                           bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.stop_hotkey_entry.pack(side='left', padx=5)
-        self.stop_record_btn = ttk.Button(stop_frame, text="Set", width=6, command=self.start_recording_stop)
-        self.stop_record_btn.pack(side='left')
+        self.stop_record_btn = ttk.Button(stop_frame, text="Record", width=8, command=self.start_recording_stop)
+        
+        # Create indicator but don't show it (needed for update function)
+        self.stop_indicator = tk.Canvas(stop_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
+        self.stop_indicator.create_oval(2, 2, 10, 10, fill=self.colors['recorded'], outline='')
 
 
     def _build_appearance_tab(self):
@@ -1203,6 +1333,7 @@ class MainApp:
             ttk.Label(row, text=unit).pack(side='left')
 
     def start_recording_mine(self):
+        """Record keybind for mine"""
         self._recording_previous_value = self.mine_hotkey_var.get()
         self.recording_mine = True
         self.recording_triggernade = False
@@ -1214,6 +1345,10 @@ class MainApp:
         self.mine_hotkey_var.set("Press key...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
+    
+    def start_recording_mine_drag(self):
+        """Wrapper to start mine drag action recording"""
+        self.start_mine_drag_recording()
 
     def _show_direction_picker(self):
         """Show radial compass popup with hover detection using images"""
@@ -1448,10 +1583,6 @@ class MainApp:
 
         listener = mouse.Listener(on_click=on_click)
         listener.start()
-
-    def start_recording_triggernade(self):
-        """Scroll macro tabs left or right"""
-        self.macro_tabs_canvas.xview_scroll(direction * 3, 'units')
 
     def _update_macro_entry_colors(self):
         """Update Entry widget colors to match current theme"""
@@ -2094,6 +2225,7 @@ class MainApp:
                 save_config(self.config)
                 self.mine_drag_var.set(f"{self.mine_drag_start} → {self.mine_drag_end}")
                 self.root.after(0, lambda: self.mine_drag_btn.config(text="Record"))
+                self.root.after(0, lambda: self._update_all_indicators())
                 self.root.after(0, lambda: self.show_overlay("Recorded!", force=True))
                 print(f"[MINE] Drag: {self.mine_drag_start} → {self.mine_drag_end}")
                 # Clean up ESC hook on successful recording
@@ -2126,6 +2258,7 @@ class MainApp:
         esc_hook_ref[0] = keyboard.on_press_key('esc', lambda e: on_esc(), suppress=False)
 
     def start_recording_triggernade(self):
+        """Record keybind for triggernade"""
         self._recording_previous_value = self.triggernade_hotkey_var.get()
         self.recording_triggernade = True
         self.recording_mine = False
@@ -2137,6 +2270,10 @@ class MainApp:
         self.triggernade_hotkey_var.set("Press key...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
+    
+    def start_recording_triggernade_drag(self):
+        """Wrapper to start triggernade drag action recording"""
+        self.start_trig_drag_recording()
 
     def start_quickdrop_pos_recording(self):
         """Record quick drop positions - right-click starts, left-click captures drop position"""
@@ -2285,6 +2422,7 @@ class MainApp:
                     print(f"[TRIG DRAG] Recorded: {start} → {end}")
 
                     save_config(self.config)
+                    self.root.after(0, lambda: self._update_all_indicators())
                     self.show_overlay(f"Saved! {start} → {end}", force=True)
                     # Clean up ESC hook on successful recording
                     if esc_hook_ref[0]:
@@ -2350,6 +2488,7 @@ class MainApp:
                 save_config(self.config)
                 self.trig_drag_var.set(f"{self.trig_drag_start} → {self.trig_drag_end}")
                 self.root.after(0, lambda: self.trig_drag_btn.config(text="Record"))
+                self.root.after(0, lambda: self._update_all_indicators())
                 self.root.after(0, lambda: self.show_overlay("Recorded!", force=True))
                 print(f"[TRIG] Drag: {self.trig_drag_start} → {self.trig_drag_end}")
                 # Clean up ESC hook on successful recording
@@ -2487,21 +2626,9 @@ class MainApp:
         listener.start()
 
     def start_recording_stop(self):
-        """Start recording hotkey for Stop All"""
-        print("[DEBUG] start_recording_stop() called")
-        self._recording_previous_value = self.stop_hotkey_var.get()
-        self.recording_stop = True
-        self.recording_triggernade = False
-        self.recording_mine = False
-        self.recording_dc_both = False
-        self.recording_dc_outbound = False
-        self.recording_dc_inbound = False
-        self.recording_tamper = False
-        self.stop_record_btn.config(text="...")
-        self.stop_hotkey_var.set("Press key...")
-        self.root.bind("<KeyPress>", self.on_key_press)
-        self.root.focus_force()
-        print(f"[DEBUG] recording_stop={self.recording_stop}, bound KeyPress, focus forced")
+        """Stop All is always ESC - recording disabled"""
+        print("[DEBUG] Stop All hotkey is fixed to ESC and cannot be changed")
+        return  # Do nothing - ESC is hard-coded
 
     def on_key_press(self, event):
         print(f"[DEBUG] on_key_press called: key={event.keysym}, recording_stop={self.recording_stop}")
@@ -2627,34 +2754,35 @@ class MainApp:
 
             if self.recording_triggernade:
                 self.triggernade_hotkey_var.set(hotkey)
-                self.triggernade_record_btn.config(text="Set")
+                self.triggernade_record_btn.config(text="Record")
                 self.recording_triggernade = False
             elif self.recording_mine:
                 self.mine_hotkey_var.set(hotkey)
-                self.mine_record_btn.config(text="Set")
+                self.mine_record_btn.config(text="Record")
                 self.recording_mine = False
             elif self.recording_stop:
                 self.stop_hotkey_var.set(hotkey)
-                self.stop_record_btn.config(text="Set")
+                self.stop_record_btn.config(text="Record")
                 self.recording_stop = False
             elif self.recording_dc_both:
                 self.dc_both_hotkey_var.set(hotkey)
-                self.dc_both_record_btn.config(text="Set")
+                self.dc_both_record_btn.config(text="Record")
                 self.recording_dc_both = False
             elif self.recording_dc_outbound:
                 self.dc_outbound_hotkey_var.set(hotkey)
-                self.dc_outbound_record_btn.config(text="Set")
+                self.dc_outbound_record_btn.config(text="Record")
                 self.recording_dc_outbound = False
             elif self.recording_dc_inbound:
                 self.dc_inbound_hotkey_var.set(hotkey)
-                self.dc_inbound_record_btn.config(text="Set")
+                self.dc_inbound_record_btn.config(text="Record")
                 self.recording_dc_inbound = False
             elif self.recording_tamper:
                 self.tamper_hotkey_var.set(hotkey)
-                self.tamper_record_btn.config(text="Set")
+                self.tamper_record_btn.config(text="Record")
                 self.recording_tamper = False
             self.root.unbind("<KeyPress>")
             self.root.update_idletasks()  # Force GUI refresh
+            self._update_all_indicators()  # Update recording indicators
             self.save_settings()
             self.register_hotkeys()
 
@@ -3000,8 +3128,8 @@ class MainApp:
         self.config["stay_on_top"] = self.stay_on_top_var.get()
         self.config["show_overlay"] = self.show_overlay_var.get()
         self.config["timing_variance"] = self.timing_variance_var.get()
-        # Stop all hotkey
-        self.config["stop_hotkey"] = self.stop_hotkey_var.get()
+        # Stop all hotkey (always ESC - hard-coded)
+        self.config["stop_hotkey"] = "esc"
         # Appearance settings
         self.config["bg_color"] = self.bg_color_var.get()
         self.config["fg_color"] = self.fg_color_var.get()
@@ -3353,14 +3481,12 @@ class MainApp:
             except Exception as e:
                 print(f"[HOTKEY] FAILED tamper '{tamper_hk}': {e}")
 
-        # Register configurable stop all hotkey
-        stop_hk = self.stop_hotkey_var.get()
-        if stop_hk and stop_hk != "Press key...":
-            try:
-                self.escape_hotkey_registered = keyboard.add_hotkey(stop_hk, self.stop_all_macros, suppress=False)
-                print(f"[HOTKEY] Stop All registered OK: '{stop_hk}' -> {self.escape_hotkey_registered}")
-            except Exception as e:
-                print(f"[HOTKEY] FAILED stop all '{stop_hk}': {e}")
+        # Register stop all hotkey (always ESC)
+        try:
+            self.escape_hotkey_registered = keyboard.add_hotkey('esc', self.stop_all_macros, suppress=False)
+            print(f"[HOTKEY] Stop All registered OK: 'esc' -> {self.escape_hotkey_registered}")
+        except Exception as e:
+            print(f"[HOTKEY] FAILED stop all 'esc': {e}")
 
         # Register Alt+hotkey variants for quick position re-recording
         print("[HOTKEY] Registering Alt+hotkey re-record shortcuts...")
