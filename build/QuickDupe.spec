@@ -7,7 +7,7 @@ spec_root = os.path.dirname(os.path.abspath(SPECPATH))
 pydivert_path = os.path.dirname(pydivert.__file__)
 
 a = Analysis(
-    [os.path.join(spec_root, 'src', 'quickdupe.py')],
+    [os.path.join(spec_root, 'src', 'main.py')],
     pathex=[],
     binaries=[
         (os.path.join(spec_root, 'dependencies', 'windivert', 'WinDivert.dll'), '.'),
@@ -41,7 +41,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='QuickDupe',
+    name='NetCaster',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

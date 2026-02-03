@@ -37,8 +37,8 @@ if OBFUSCATION_ENABLED:
     _random_name = ''.join(random.choices(string.ascii_letters, k=_name_length))
     APP_NAME = f"{_random_name} {VERSION}"
 else:
-    _random_name = "fiishy"
-    APP_NAME = f"fiishy {VERSION}"
+    _random_name = "netcaster"
+    APP_NAME = f"NetCaster {VERSION}"
 
 def rename_self_and_restart():
     """Rename the running EXE to match the random app name.

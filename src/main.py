@@ -45,11 +45,11 @@ from pynput.mouse import Button as MouseButton
 class MainApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("2.0.0")
+        self.root.title("NetCaster 2.0.0")
         self.root.geometry("750x750")
         self.root.resizable(True, True)  # Allow resize
         
-        # Modern ocean-themed colors for fiishy
+        # Modern ocean-themed colors for NetCaster
         self.colors = {
             'bg': '#0a1628',           # Deep ocean blue
             'bg_light': '#162d4a',     # Lighter ocean blue

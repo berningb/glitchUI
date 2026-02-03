@@ -1,10 +1,10 @@
-# QuickDupe 2.0.0
+# NetCaster 2.0.0
 
 Duplication macros for item exploits using Xbox controller emulation and network packet manipulation.
 
 ## Quick Overview
 
-QuickDupe is a Windows automation tool that provides:
+NetCaster is a Windows automation tool that provides:
 - **Keydoor Method** - Key duplication using Xbox controller emulation
 - **Throwable Dupe** - Throwable item duplication with auto-loop
 - **Triggernade Dupe** - Triggernade duplication with inventory drop
@@ -16,7 +16,7 @@ QuickDupe is a Windows automation tool that provides:
 This project is now organized into clear, logical directories:
 
 ```
-QuickDupe-2.0.0/
+NetCaster-2.0.0/
 ├── src/              # Python source code
 ├── assets/           # Icons and screenshots
 ├── build/            # Build configuration
@@ -32,14 +32,14 @@ QuickDupe-2.0.0/
 ### Running from Source
 ```powershell
 pip install -r requirements.txt
-python src/quickdupe.py  # Run as Administrator
+python src/main.py  # Run as Administrator
 ```
 
 ### Building Executable
 ```powershell
 pip install pyinstaller
-pyinstaller build/QuickDupe.spec
-# Output: dist/QuickDupe.exe
+pyinstaller build/Main.spec
+# Output: dist/NetCaster.exe
 ```
 
 ### Using the Build Script
