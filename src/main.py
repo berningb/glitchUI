@@ -266,22 +266,15 @@ def save_config(config):
 class MainApp:
     def __init__(self, root):
         self.root = root
-        self.root.title(APP_NAME)
-        self.root.geometry("650x900")
-        self.root.resizable(False, True)  # Allow vertical resize
-        self.root.overrideredirect(True)  # Remove Windows title bar
-
-        # Disable tkinter bell sound (prevents beeps during macros)
-        self.root.bell = lambda: None
-        self.root.bind('<Key>', lambda e: None)  # Suppress key event beeps
-
-        # Force show in taskbar despite overrideredirect
-        self.root.after(10, self._fix_taskbar)
-
+        self.root.title("🐟 fiishy 2.0.0")
+        self.root.geometry("750x750")
+        self.root.resizable(True, True)  # Allow resize
+        
         # Modern ocean-themed colors for fiishy
         self.colors = {
             'bg': '#0a1628',           # Deep ocean blue
             'bg_light': '#162d4a',     # Lighter ocean blue
+            'bg_card': '#1a2f4d',      # Card background
             'accent': '#1e3a5f',       # Mid ocean blue
             'text': '#e8f4f8',         # Light cyan text
             'text_dim': '#7a9cb5',     # Muted blue-grey
@@ -289,12 +282,16 @@ class MainApp:
             'success': '#00ff88',      # Bright green
             'warning': '#ffd700',      # Gold/yellow
             'recorded': '#00ff88',     # Green for recorded
-            'not_recorded': '#ffd700'  # Yellow for not recorded
+            'not_recorded': '#ffd700', # Yellow for not recorded
+            'hover': '#2a4a6f'         # Hover effect
         }
 
-        # Apply dark theme (will be reapplied after config loads)
-        self.root.configure(bg=self.colors['bg'])
-        self.setup_dark_theme()
+        # Configure window colors
+        self.root.configure(fg_color=self.colors['bg'])
+        
+        # Disable tkinter bell sound (prevents beeps during macros)
+        self.root.bell = lambda: None
+        self.root.bind('<Key>', lambda e: None)  # Suppress key event beeps
 
         # Set AppUserModelID for Windows taskbar icon
         try:
@@ -302,21 +299,25 @@ class MainApp:
         except:
             pass
 
-        # Set window icon
+        # Set window icon - use fish emoji style
         try:
             if getattr(sys, 'frozen', False):
                 base_path = sys._MEIPASS
             else:
                 base_path = os.path.dirname(os.path.abspath(__file__))
-            png_path = os.path.join(base_path, "icon.png")
-            ico_path = os.path.join(base_path, "icon.ico")
+            
+            # Look for icon files in assets folder
+            icon_dir = os.path.join(os.path.dirname(base_path), "assets", "icons")
+            png_path = os.path.join(icon_dir, "icon.png")
+            ico_path = os.path.join(icon_dir, "icon.ico")
+            
             if os.path.exists(png_path):
                 self.icon_image = tk.PhotoImage(file=png_path)
                 self.root.wm_iconphoto(True, self.icon_image)
             elif os.path.exists(ico_path):
                 self.root.iconbitmap(ico_path)
-        except:
-            pass
+        except Exception as e:
+            print(f"[ICON] Using default icon: {e}")
 
         self.config = load_config()
 
@@ -397,6 +398,24 @@ class MainApp:
         self.build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+    def _create_action_card(self, parent, title, tooltip_text, has_action=False):
+        """Create a modern card-style container for an action"""
+        # Main card frame
+        card = ctk.CTkFrame(
+            parent,
+            fg_color=self.colors['bg_card'],
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors['accent']
+        )
+        card.pack(fill='x', padx=10, pady=8)
+        
+        # Inner content frame
+        content = ctk.CTkFrame(card, fg_color="transparent")
+        content.pack(fill='x', padx=15, pady=12)
+        
+        return card, content
+    
     def _add_tooltip(self, widget, text):
         """Add hover tooltip to a widget"""
         def show_tooltip(event):
@@ -672,50 +691,71 @@ class MainApp:
             if hasattr(self, 'dc_both_indicator'):
                 is_recorded = self._is_action_recorded('dc_both')
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.dc_both_indicator.delete('all')
-                self.dc_both_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.dc_both_indicator, 'configure'):
+                    self.dc_both_indicator.configure(text_color=color)
+                else:
+                    self.dc_both_indicator.delete('all')
+                    self.dc_both_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
             
             # Update Triggernade keybind indicator
             if hasattr(self, 'trig_keybind_indicator'):
                 is_recorded = bool(self.config.get("triggernade_hotkey", ""))
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.trig_keybind_indicator.delete('all')
-                self.trig_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.trig_keybind_indicator, 'configure'):
+                    self.trig_keybind_indicator.configure(text_color=color)
+                else:
+                    self.trig_keybind_indicator.delete('all')
+                    self.trig_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
             
             # Update Triggernade action indicator
             if hasattr(self, 'trig_indicator'):
                 is_recorded = self._is_action_recorded('triggernade')
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.trig_indicator.delete('all')
-                self.trig_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.trig_indicator, 'configure'):
+                    self.trig_indicator.configure(text_color=color)
+                else:
+                    self.trig_indicator.delete('all')
+                    self.trig_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
             
             # Update Mine keybind indicator
             if hasattr(self, 'mine_keybind_indicator'):
                 is_recorded = bool(self.config.get("mine_hotkey", ""))
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.mine_keybind_indicator.delete('all')
-                self.mine_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.mine_keybind_indicator, 'configure'):
+                    self.mine_keybind_indicator.configure(text_color=color)
+                else:
+                    self.mine_keybind_indicator.delete('all')
+                    self.mine_keybind_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
             
             # Update Mine action indicator
             if hasattr(self, 'mine_indicator'):
                 is_recorded = self._is_action_recorded('mine')
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.mine_indicator.delete('all')
-                self.mine_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.mine_indicator, 'configure'):
+                    self.mine_indicator.configure(text_color=color)
+                else:
+                    self.mine_indicator.delete('all')
+                    self.mine_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
             
             # Update Stop indicator
             if hasattr(self, 'stop_indicator'):
                 is_recorded = self._is_action_recorded('stop')
                 color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-                self.stop_indicator.delete('all')
-                self.stop_indicator.create_oval(2, 2, 10, 10, fill=color, outline='')
+                if hasattr(self.stop_indicator, 'configure'):
+                    self.stop_indicator.configure(text_color=color)
+                else:
+                    self.stop_indicator.delete('all')
+                    self.stop_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
         except Exception as e:
             print(f"[ERROR] Failed to update indicators: {e}")
 
     def setup_dark_theme(self):
-        """Configure ttk styles for dark mode"""
+        """Configure ttk styles for dark mode (legacy compatibility)"""
         style = ttk.Style()
-        style.theme_use('clam')
+        try:
+            style.theme_use('clam')
+        except:
+            pass
 
         # Configure colors
         style.configure('.', background=self.colors['bg'], foreground=self.colors['text'])
@@ -801,155 +841,46 @@ class MainApp:
                         foreground=self.colors['text_dim'])
 
     def build_ui(self):
-        # Custom title bar - store as instance var for color updates
-        self.title_bar = tk.Frame(self.root, bg=self.colors['bg_light'], height=32)
-        self.title_bar.pack(fill='x', side='top')
-        self.title_bar.pack_propagate(False)
-        title_bar = self.title_bar  # Local alias for convenience
+        # Clear existing widgets if rebuilding
+        for widget in self.root.winfo_children():
+            widget.destroy()
+        
+        # Create main container (no scrollbar needed)
+        container = ctk.CTkFrame(self.root, fg_color=self.colors['bg'], corner_radius=0)
+        container.pack(fill='both', expand=True, padx=0, pady=0)
 
-        # Drag functionality (define first so we can use it)
-        def start_drag(event):
-            self._drag_x = event.x
-            self._drag_y = event.y
-
-        def drag(event):
-            x = self.root.winfo_x() + event.x - self._drag_x
-            y = self.root.winfo_y() + event.y - self._drag_y
-            self.root.geometry(f"+{x}+{y}")
-
-        # Icon in title bar
-        try:
-            if hasattr(self, 'icon_image'):
-                # Resize icon for title bar
-                w, h = self.icon_image.width(), self.icon_image.height()
-                factor = max(1, min(w, h) // 20)
-                small_icon = self.icon_image.subsample(factor, factor)
-                self.title_icon = small_icon  # Keep reference
-                icon_label = tk.Label(title_bar, image=small_icon, bg=self.colors['bg_light'])
-                icon_label.pack(side='left', padx=(8, 2))
-                icon_label.bind('<Button-1>', start_drag)
-                icon_label.bind('<B1-Motion>', drag)
-        except:
-            pass
-
-        # Title label
-        title_label = tk.Label(title_bar, text=APP_NAME, bg=self.colors['bg_light'],
-                               fg=self.colors['text'], font=('Arial', 10, 'bold'))
-        title_label.pack(side='left', padx=2)
-
-
-        # Close button (rightmost)
-        close_btn = tk.Label(title_bar, text=" ✕ ", bg=self.colors['bg_light'],
-                            fg=self.colors['text'], font=('Arial', 12), cursor='hand2')
-        close_btn.pack(side='right', padx=2)
-        close_btn.bind('<Button-1>', lambda e: self.on_close())
-        close_btn.bind('<Enter>', lambda e: close_btn.config(bg=self.colors['highlight']))
-        close_btn.bind('<Leave>', lambda e: close_btn.config(bg=self.colors['bg_light']))
-
-        # Minimize to tray button (down triangle) - middle
-        tray_btn = tk.Label(title_bar, text=" ▼ ", bg=self.colors['bg_light'],
-                           fg=self.colors['text'], font=('Arial', 10), cursor='hand2')
-        tray_btn.pack(side='right', padx=2)
-        tray_btn.bind('<Button-1>', lambda e: self.minimize_to_tray())
-        tray_btn.bind('<Enter>', lambda e: tray_btn.config(bg=self.colors['accent']))
-        tray_btn.bind('<Leave>', lambda e: tray_btn.config(bg=self.colors['bg_light']))
-
-        # Minimize button (leftmost)
-        min_btn = tk.Label(title_bar, text=" ─ ", bg=self.colors['bg_light'],
-                          fg=self.colors['text'], font=('Arial', 12), cursor='hand2')
-        min_btn.pack(side='right', padx=2)
-        min_btn.bind('<Button-1>', lambda e: self.minimize_window())
-        min_btn.bind('<Enter>', lambda e: min_btn.config(bg=self.colors['accent']))
-        min_btn.bind('<Leave>', lambda e: min_btn.config(bg=self.colors['bg_light']))
-
-        # Bind drag to title bar and label
-        title_bar.bind('<Button-1>', start_drag)
-        title_bar.bind('<B1-Motion>', drag)
-        title_label.bind('<Button-1>', start_drag)
-        title_label.bind('<B1-Motion>', drag)
-
-        # Create main container with scrollbar
-        container = ttk.Frame(self.root)
-        container.pack(fill='both', expand=True)
-
-        # Canvas for scrolling
-        self.canvas = tk.Canvas(container, bg=self.colors['bg'], highlightthickness=0)
-
-        # Custom minimal scrollbar using Canvas (no grip lines, clean look)
-        self.scrollbar_canvas = tk.Canvas(container, width=10, bg=self.colors['bg'], highlightthickness=0, bd=0)
-        self.scrollbar_thumb = None
-        self.scrollbar_dragging = False
-        self.scrollbar_drag_start = 0
-
-        def update_scrollbar(*args):
-            if len(args) == 2:
-                top, bottom = float(args[0]), float(args[1])
-                height = self.scrollbar_canvas.winfo_height()
-                thumb_top = int(top * height)
-                thumb_bottom = int(bottom * height)
-                thumb_height = max(30, thumb_bottom - thumb_top)  # Min thumb size
-                self.scrollbar_canvas.delete('thumb')
-                self.scrollbar_canvas.create_rectangle(
-                    2, thumb_top, 8, thumb_top + thumb_height,
-                    fill=self.colors.get('bg_lighter', self.colors['bg_light']), outline='', tags='thumb'
-                )
-
-        def on_scrollbar_click(event):
-            self.scrollbar_dragging = True
-            self.scrollbar_drag_start = event.y
-
-        def on_scrollbar_drag(event):
-            if self.scrollbar_dragging:
-                delta = event.y - self.scrollbar_drag_start
-                self.scrollbar_drag_start = event.y
-                height = self.scrollbar_canvas.winfo_height()
-                self.canvas.yview_moveto(self.canvas.yview()[0] + delta / height)
-
-        def on_scrollbar_release(event):
-            self.scrollbar_dragging = False
-
-        self.scrollbar_canvas.bind('<Button-1>', on_scrollbar_click)
-        self.scrollbar_canvas.bind('<B1-Motion>', on_scrollbar_drag)
-        self.scrollbar_canvas.bind('<ButtonRelease-1>', on_scrollbar_release)
-
-        # Scrollable frame inside canvas
-        self.scrollable_frame = ttk.Frame(self.canvas)
-        self.scrollable_frame.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-
-        self.canvas_window = self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor='nw')
-        self.canvas.configure(yscrollcommand=update_scrollbar)
-
-        # Make scrollable frame expand to canvas width so content can center
-        def on_canvas_configure(event):
-            self.canvas.itemconfig(self.canvas_window, width=event.width)
-        self.canvas.bind('<Configure>', on_canvas_configure)
-
-        # Force initial width update after window is drawn
-        def set_initial_width():
-            self.canvas.update_idletasks()
-            self.canvas.itemconfig(self.canvas_window, width=self.canvas.winfo_width())
-        self.root.after(50, set_initial_width)
-
-        # Pack scrollbar and canvas
-        self.scrollbar_canvas.pack(side='right', fill='y')
-        self.canvas.pack(side='left', fill='both', expand=True)
-
-        # Enable mousewheel scrolling
-        self.canvas.bind_all('<MouseWheel>', lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), 'units'))
-
-        # Build content in scrollable frame
+        # Regular frame for content (no scrollbar)
+        self.canvas = ctk.CTkFrame(
+            container,
+            fg_color=self.colors['bg'],
+            corner_radius=0
+        )
+        self.canvas.pack(fill='both', expand=True, padx=15, pady=15)
+        
+        # Store reference for legacy code
+        self.scrollable_frame = self.canvas
         frame = self.scrollable_frame
 
-        # Create Notebook (tabbed interface)
-        self.notebook = ttk.Notebook(frame)
-        self.notebook.pack(fill='both', expand=True)
+        # Create modern tabbed interface
+        self.notebook = ctk.CTkTabview(
+            frame,
+            fg_color=self.colors['bg'],
+            segmented_button_fg_color=self.colors['bg_card'],
+            segmented_button_selected_color=self.colors['highlight'],
+            segmented_button_selected_hover_color=self.colors['highlight'],
+            segmented_button_unselected_color=self.colors['bg_light'],
+            segmented_button_unselected_hover_color=self.colors['hover'],
+            corner_radius=10
+        )
+        self.notebook.pack(fill='both', expand=True, padx=0, pady=0)
 
-        # Create tab frames
-        self.config_tab = ttk.Frame(self.notebook, padding=0)
-        self.appearance_tab = ttk.Frame(self.notebook, padding=0)
-
-        self.notebook.add(self.config_tab, text="Config")
-        self.notebook.add(self.appearance_tab, text="Appearance")
+        # Create tabs
+        self.notebook.add("⚡ Quick Actions")
+        self.notebook.add("🎨 Appearance")
+        
+        # Get tab frames
+        self.config_tab = self.notebook.tab("⚡ Quick Actions")
+        self.appearance_tab = self.notebook.tab("🎨 Appearance")
 
         # ===== INITIALIZE HIDDEN TIMING VARIABLES (keep defaults) =====
         self.timing_variance_var = tk.IntVar(value=self.config.get("timing_variance", 0))
@@ -982,97 +913,284 @@ class MainApp:
         """Build the Config tab with keybind controls only"""
         frame = self.config_tab
 
-        # ===== OPTIONS SECTION =====
-        ttk.Label(frame, text="── Options ──", style='Header.TLabel').pack(pady=(10, 5))
+        # Actions section header
+        actions_header = ctk.CTkLabel(
+            frame, 
+            text="Actions",
+            font=("Segoe UI", 18, "bold"),
+            text_color=self.colors['highlight']
+        )
+        actions_header.pack(pady=(15, 10), padx=20, anchor='w')
 
-        # Quick DC row
-        dc_both_frame = ttk.Frame(frame)
-        dc_both_frame.pack(fill='x', padx=10, pady=5)
+        # Quick DC Card
+        card, dc_both_frame = self._create_action_card(frame, "Quick DC", "Disconnects packets", has_action=False)
         
-        # Recording indicator (green/yellow dot)
+        # Left side - indicator and title
+        left_side = ctk.CTkFrame(dc_both_frame, fg_color="transparent")
+        left_side.pack(side='left', fill='x', expand=True)
+        
+        # Single indicator
         is_recorded = self._is_action_recorded('dc_both')
         indicator_color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
-        self.dc_both_indicator = tk.Canvas(dc_both_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.dc_both_indicator.pack(side='left', padx=(0, 5))
-        self.dc_both_indicator.create_oval(2, 2, 10, 10, fill=indicator_color, outline='')
         
-        dc_both_info = ttk.Label(dc_both_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
-        dc_both_info.pack(side='left', padx=(0, 5))
-        self._add_tooltip(dc_both_info, "Disconnects both incoming and outgoing packets.\nUse this for most duplication methods.")
-        ttk.Label(dc_both_frame, text="Quick DC", width=12, anchor='w').pack(side='left', padx=(0, 10))
+        indicator_frame = ctk.CTkFrame(left_side, fg_color="transparent", width=14, height=14)
+        indicator_frame.pack(side='left', padx=(0, 10))
+        indicator_frame.pack_propagate(False)
+        
+        self.dc_both_indicator = ctk.CTkLabel(
+            indicator_frame,
+            text="●",
+            font=("Segoe UI", 16),
+            text_color=indicator_color,
+            width=14,
+            height=14
+        )
+        self.dc_both_indicator.pack(expand=True)
+        
+        # Title section
+        title_frame = ctk.CTkFrame(left_side, fg_color="transparent")
+        title_frame.pack(side='left', fill='x', expand=True)
+        
+        title_label = ctk.CTkLabel(
+            title_frame,
+            text="⚡ Quick DC",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors['text']
+        )
+        title_label.pack(side='top', anchor='w')
+        
+        desc_label = ctk.CTkLabel(
+            title_frame,
+            text="Disconnect both incoming and outgoing packets",
+            font=("Segoe UI", 10),
+            text_color=self.colors['text_dim']
+        )
+        desc_label.pack(side='top', anchor='w')
+        
+        # Right side controls
+        controls_frame = ctk.CTkFrame(dc_both_frame, fg_color="transparent")
+        controls_frame.pack(side='right', padx=(10, 0))
+        
         self.dc_both_hotkey_var = tk.StringVar(value=self.config.get("dc_both_hotkey", ""))
-        self.dc_both_hotkey_entry = tk.Entry(dc_both_frame, textvariable=self.dc_both_hotkey_var, width=15, state="readonly",
-                                            bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.dc_both_hotkey_entry.pack(side='left', padx=5)
-        self.dc_both_record_btn = ttk.Button(dc_both_frame, text="Record", width=8, command=self.start_recording_dc_both)
+        self.dc_both_hotkey_entry = ctk.CTkEntry(
+            controls_frame,
+            textvariable=self.dc_both_hotkey_var,
+            width=80,
+            height=32,
+            state="readonly",
+            fg_color=self.colors['bg_light'],
+            text_color=self.colors['text'],
+            border_width=0
+        )
+        self.dc_both_hotkey_entry.pack(side='left', padx=(0, 5))
+        
+        self.dc_both_record_btn = ctk.CTkButton(
+            controls_frame,
+            text="Keybind",
+            width=70,
+            height=32,
+            command=self.start_recording_dc_both,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
         self.dc_both_record_btn.pack(side='left')
 
-        # Triggernade row
-        trig_frame = ttk.Frame(frame)
-        trig_frame.pack(fill='x', padx=10, pady=5)
+        # Dupes section header
+        dupes_header = ctk.CTkLabel(
+            frame, 
+            text="Dupes",
+            font=("Segoe UI", 18, "bold"),
+            text_color=self.colors['highlight']
+        )
+        dupes_header.pack(pady=(25, 10), padx=20, anchor='w')
+
+        # Throwable Card
+        card, trig_frame = self._create_action_card(frame, "Throwable", "Record throwable actions", has_action=True)
         
-        # Recording indicator (green/yellow dot) - for keybind
-        is_keybind_recorded = bool(self.config.get("triggernade_hotkey", ""))
-        keybind_color = self.colors['recorded'] if is_keybind_recorded else self.colors['not_recorded']
-        self.trig_keybind_indicator = tk.Canvas(trig_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.trig_keybind_indicator.pack(side='left', padx=(0, 5))
-        self.trig_keybind_indicator.create_oval(2, 2, 10, 10, fill=keybind_color, outline='')
+        # Left side - indicator and title
+        left_side = ctk.CTkFrame(trig_frame, fg_color="transparent")
+        left_side.pack(side='left', fill='x', expand=True)
         
-        trig_info = ttk.Label(trig_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
-        trig_info.pack(side='left', padx=(0, 5))
-        self._add_tooltip(trig_info, "Record drag path from item slot to ground.\n\nMake sure inventory is full of items you're NOT duping (e.g. stacks of 1 ammo).\nFill safe pockets as well.\n\nQuick use slots must be empty EXCEPT item you're duping in first slot.\nEven utility slots must be empty.\n\nThen press Q to bring out wolfpack/triggernade/leaper pulse unit/other grenade and hit hotkey.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.\n\nTRIGGERNADES: Start with stack of 3 in first quick use slot - if it fails 2x it keeps going.\nTriggernades are unique: when picked up they return to the same stack.")
-        ttk.Label(trig_frame, text="Throwable", width=12, anchor='w').pack(side='left', padx=(0, 10))
+        # Single indicator (shows if BOTH keybind and action are recorded)
+        is_recorded = self._is_action_recorded('triggernade')
+        indicator_color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
         
-        # Keybind entry and button
+        indicator_frame = ctk.CTkFrame(left_side, fg_color="transparent", width=14, height=14)
+        indicator_frame.pack(side='left', padx=(0, 10))
+        indicator_frame.pack_propagate(False)
+        
+        self.trig_indicator = ctk.CTkLabel(
+            indicator_frame,
+            text="●",
+            font=("Segoe UI", 16),
+            text_color=indicator_color,
+            width=14,
+            height=14
+        )
+        self.trig_indicator.pack(expand=True)
+        
+        # Keep hidden keybind indicator for compatibility
+        self.trig_keybind_indicator = self.trig_indicator
+        
+        # Title section
+        title_frame = ctk.CTkFrame(left_side, fg_color="transparent")
+        title_frame.pack(side='left', fill='x', expand=True)
+        
+        title_label = ctk.CTkLabel(
+            title_frame,
+            text="🎯 Throwable",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors['text']
+        )
+        title_label.pack(side='top', anchor='w')
+        
+        desc_label = ctk.CTkLabel(
+            title_frame,
+            text="Keybind + Drag action for throwables",
+            font=("Segoe UI", 10),
+            text_color=self.colors['text_dim']
+        )
+        desc_label.pack(side='top', anchor='w')
+        
+        # Right side controls
+        controls_frame = ctk.CTkFrame(trig_frame, fg_color="transparent")
+        controls_frame.pack(side='right', padx=(10, 0))
+        
+        # Keybind controls
+        keybind_section = ctk.CTkFrame(controls_frame, fg_color="transparent")
+        keybind_section.pack(side='left', padx=(0, 8))
+        
         self.triggernade_hotkey_var = tk.StringVar(value=self.config.get("triggernade_hotkey", ""))
-        self.triggernade_hotkey_entry = tk.Entry(trig_frame, textvariable=self.triggernade_hotkey_var, width=12, state="readonly",
-                                               bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.triggernade_hotkey_entry.pack(side='left', padx=5)
-        self.triggernade_record_btn = ttk.Button(trig_frame, text="Keybind", width=7, command=self.start_recording_triggernade)
-        self.triggernade_record_btn.pack(side='left', padx=(0, 10))
+        self.triggernade_hotkey_entry = ctk.CTkEntry(
+            keybind_section,
+            textvariable=self.triggernade_hotkey_var,
+            width=80,
+            height=32,
+            state="readonly",
+            fg_color=self.colors['bg_light'],
+            text_color=self.colors['text'],
+            border_width=0
+        )
+        self.triggernade_hotkey_entry.pack(side='left', padx=(0, 5))
         
-        # Action recording indicator and button
-        is_action_recorded = self._is_action_recorded('triggernade')
-        action_color = self.colors['recorded'] if is_action_recorded else self.colors['not_recorded']
-        self.trig_indicator = tk.Canvas(trig_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.trig_indicator.pack(side='left', padx=(0, 5))
-        self.trig_indicator.create_oval(2, 2, 10, 10, fill=action_color, outline='')
+        self.triggernade_record_btn = ctk.CTkButton(
+            keybind_section,
+            text="Keybind",
+            width=70,
+            height=32,
+            command=self.start_recording_triggernade,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
+        self.triggernade_record_btn.pack(side='left')
         
-        self.trig_drag_btn = ttk.Button(trig_frame, text="Action", width=7, command=self.start_recording_triggernade_drag)
+        # Action button
+        self.trig_drag_btn = ctk.CTkButton(
+            controls_frame,
+            text="Action",
+            width=70,
+            height=32,
+            command=self.start_recording_triggernade_drag,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
         self.trig_drag_btn.pack(side='left')
 
-        # Mine row
-        mine_frame = ttk.Frame(frame)
-        mine_frame.pack(fill='x', padx=10, pady=5)
+        # Deployable Card
+        card, mine_frame = self._create_action_card(frame, "Deployable", "Record deployable actions", has_action=True)
         
-        # Recording indicator (green/yellow dot) - for keybind
-        is_keybind_recorded = bool(self.config.get("mine_hotkey", ""))
-        keybind_color = self.colors['recorded'] if is_keybind_recorded else self.colors['not_recorded']
-        self.mine_keybind_indicator = tk.Canvas(mine_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.mine_keybind_indicator.pack(side='left', padx=(0, 5))
-        self.mine_keybind_indicator.create_oval(2, 2, 10, 10, fill=keybind_color, outline='')
+        # Left side - indicator and title
+        left_side = ctk.CTkFrame(mine_frame, fg_color="transparent")
+        left_side.pack(side='left', fill='x', expand=True)
         
-        mine_info = ttk.Label(mine_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
-        mine_info.pack(side='left', padx=(0, 5))
-        self._add_tooltip(mine_info, "Record drag path from mine slot to ground.\nIf using SURVIVOR AUGMENT: record drag from UTILITY SLOT or it won't work.\n\nCOOK TIME: The use circle should be ALMOST full when inventory opens.\n- If mine deploys before/while opening inventory: reduce cook time\n- Make small adjustments until circle is mostly full on open\n\nDELAY BEFORE DC: Make very light adjustments if still not working.\n\nRECONNECT TO CLICK: If mine drops from inventory but duplicate doesn't place,\nadjust this timing in small increments either direction. Watch for consistency.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.")
-        ttk.Label(mine_frame, text="Deployable", width=12, anchor='w').pack(side='left', padx=(0, 10))
+        # Single indicator (shows if BOTH keybind and action are recorded)
+        is_recorded = self._is_action_recorded('mine')
+        indicator_color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
         
-        # Keybind entry and button
+        indicator_frame = ctk.CTkFrame(left_side, fg_color="transparent", width=14, height=14)
+        indicator_frame.pack(side='left', padx=(0, 10))
+        indicator_frame.pack_propagate(False)
+        
+        self.mine_indicator = ctk.CTkLabel(
+            indicator_frame,
+            text="●",
+            font=("Segoe UI", 16),
+            text_color=indicator_color,
+            width=14,
+            height=14
+        )
+        self.mine_indicator.pack(expand=True)
+        
+        # Keep hidden keybind indicator for compatibility
+        self.mine_keybind_indicator = self.mine_indicator
+        
+        # Title section
+        title_frame = ctk.CTkFrame(left_side, fg_color="transparent")
+        title_frame.pack(side='left', fill='x', expand=True)
+        
+        title_label = ctk.CTkLabel(
+            title_frame,
+            text="💣 Deployable",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors['text']
+        )
+        title_label.pack(side='top', anchor='w')
+        
+        desc_label = ctk.CTkLabel(
+            title_frame,
+            text="Keybind + Drag action for deployables",
+            font=("Segoe UI", 10),
+            text_color=self.colors['text_dim']
+        )
+        desc_label.pack(side='top', anchor='w')
+        
+        # Right side controls
+        controls_frame = ctk.CTkFrame(mine_frame, fg_color="transparent")
+        controls_frame.pack(side='right', padx=(10, 0))
+        
+        # Keybind controls
+        keybind_section = ctk.CTkFrame(controls_frame, fg_color="transparent")
+        keybind_section.pack(side='left', padx=(0, 8))
+        
         self.mine_hotkey_var = tk.StringVar(value=self.config.get("mine_hotkey", ""))
-        self.mine_hotkey_entry = tk.Entry(mine_frame, textvariable=self.mine_hotkey_var, width=12, state="readonly",
-                                         bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.mine_hotkey_entry.pack(side='left', padx=5)
-        self.mine_record_btn = ttk.Button(mine_frame, text="Keybind", width=7, command=self.start_recording_mine)
-        self.mine_record_btn.pack(side='left', padx=(0, 10))
+        self.mine_hotkey_entry = ctk.CTkEntry(
+            keybind_section,
+            textvariable=self.mine_hotkey_var,
+            width=80,
+            height=32,
+            state="readonly",
+            fg_color=self.colors['bg_light'],
+            text_color=self.colors['text'],
+            border_width=0
+        )
+        self.mine_hotkey_entry.pack(side='left', padx=(0, 5))
         
-        # Action recording indicator and button
-        is_action_recorded = self._is_action_recorded('mine')
-        action_color = self.colors['recorded'] if is_action_recorded else self.colors['not_recorded']
-        self.mine_indicator = tk.Canvas(mine_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.mine_indicator.pack(side='left', padx=(0, 5))
-        self.mine_indicator.create_oval(2, 2, 10, 10, fill=action_color, outline='')
+        self.mine_record_btn = ctk.CTkButton(
+            keybind_section,
+            text="Keybind",
+            width=70,
+            height=32,
+            command=self.start_recording_mine,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
+        self.mine_record_btn.pack(side='left')
         
-        self.mine_drag_btn = ttk.Button(mine_frame, text="Action", width=7, command=self.start_recording_mine_drag)
+        # Action button
+        self.mine_drag_btn = ctk.CTkButton(
+            controls_frame,
+            text="Action",
+            width=70,
+            height=32,
+            command=self.start_recording_mine_drag,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
         self.mine_drag_btn.pack(side='left')
 
         # Initialize hidden timing variables and other variables that are still needed by the backend
@@ -1186,84 +1304,219 @@ class MainApp:
         self.stop_record_btn = ttk.Button(stop_frame, text="Record", width=8, command=self.start_recording_stop)
         
         # Create indicator but don't show it (needed for update function)
-        self.stop_indicator = tk.Canvas(stop_frame, width=12, height=12, bg=self.colors['bg'], highlightthickness=0)
-        self.stop_indicator.create_oval(2, 2, 10, 10, fill=self.colors['recorded'], outline='')
+        self.stop_indicator = tk.Canvas(stop_frame, width=12, height=12, bg=self.colors['bg_card'], highlightthickness=0, bd=0)
+        self.stop_indicator.create_oval(2, 2, 10, 10, fill=self.colors['recorded'], outline='', width=0)
 
 
     def _build_appearance_tab(self):
         """Build the Appearance tab with visual settings"""
         frame = self.appearance_tab
 
-        # ===== WINDOW OPTIONS =====
-        ttk.Label(frame, text="── Window Options ──", style='Header.TLabel').pack(pady=(10, 5))
+        # Window Options header
+        window_header = ctk.CTkLabel(
+            frame, 
+            text="Window Options",
+            font=("Segoe UI", 18, "bold"),
+            text_color=self.colors['highlight']
+        )
+        window_header.pack(pady=(15, 10), padx=20, anchor='w')
 
-        # Stay on top checkbox
+        # Window options card
+        window_card = ctk.CTkFrame(
+            frame,
+            fg_color=self.colors['bg_card'],
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors['accent']
+        )
+        window_card.pack(fill='x', padx=10, pady=8)
+        
+        window_content = ctk.CTkFrame(window_card, fg_color="transparent")
+        window_content.pack(fill='x', padx=15, pady=12)
+
+        # Stay on top
         self.stay_on_top_var = tk.BooleanVar(value=self.config.get("stay_on_top", False))
-        ttk.Checkbutton(frame, text="Stay on top", variable=self.stay_on_top_var, command=self.toggle_stay_on_top).pack(anchor='w', padx=10, pady=5)
+        stay_on_top_cb = ctk.CTkCheckBox(
+            window_content,
+            text="Stay on top",
+            variable=self.stay_on_top_var,
+            command=self.toggle_stay_on_top,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            text_color=self.colors['text']
+        )
+        stay_on_top_cb.pack(anchor='w', pady=5)
 
-        # Show overlay checkbox
+        # Show on-screen overlay text
         self.show_overlay_var = tk.BooleanVar(value=self.config.get("show_overlay", True))
-        ttk.Checkbutton(frame, text="Show on-screen text", variable=self.show_overlay_var, command=self.save_settings).pack(anchor='w', padx=10, pady=5)
+        show_overlay_cb = ctk.CTkCheckBox(
+            window_content,
+            text="Show on-screen text",
+            variable=self.show_overlay_var,
+            command=self.save_settings,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            text_color=self.colors['text']
+        )
+        show_overlay_cb.pack(anchor='w', pady=5)
 
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
+        # Appearance header
+        appearance_header = ctk.CTkLabel(
+            frame, 
+            text="Appearance",
+            font=("Segoe UI", 18, "bold"),
+            text_color=self.colors['highlight']
+        )
+        appearance_header.pack(pady=(25, 10), padx=20, anchor='w')
+        
+        # Appearance card
+        appearance_card = ctk.CTkFrame(
+            frame,
+            fg_color=self.colors['bg_card'],
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors['accent']
+        )
+        appearance_card.pack(fill='x', padx=10, pady=8)
+        
+        appearance_content = ctk.CTkFrame(appearance_card, fg_color="transparent")
+        appearance_content.pack(fill='x', padx=15, pady=12)
 
-        # ===== APPEARANCE SETTINGS =====
-        ttk.Label(frame, text="── Appearance ──", style='Header.TLabel').pack(pady=(5, 5))
-
-        # Color pickers in a row
-        colors_frame = ttk.Frame(frame)
-        colors_frame.pack(fill='x', padx=10, pady=5)
+        # Color pickers in one inline row
+        colors_row = ctk.CTkFrame(appearance_content, fg_color="transparent")
+        colors_row.pack(fill='x', pady=10)
 
         # Background color
-        ttk.Label(colors_frame, text="BG:").pack(side='left')
+        ctk.CTkLabel(colors_row, text="BG:", font=("Segoe UI", 11), text_color=self.colors['text'], width=30).pack(side='left', padx=(0,5))
         self.bg_color_var = tk.StringVar(value=self.config.get("bg_color", "#1e1e1e"))
-        self.bg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.bg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_bg_color)
-        self.bg_color_btn.pack(side='left', padx=(2, 10))
+        self.bg_color_btn = ctk.CTkButton(
+            colors_row, 
+            text="", 
+            width=35,
+            height=28,
+            fg_color=self.bg_color_var.get(),
+            hover_color=self.bg_color_var.get(),
+            border_width=2,
+            border_color=self.colors['accent'],
+            corner_radius=6,
+            command=self._pick_bg_color
+        )
+        self.bg_color_btn.pack(side='left', padx=3)
 
         # Text color
-        ttk.Label(colors_frame, text="Text:").pack(side='left')
+        ctk.CTkLabel(colors_row, text="Text:", font=("Segoe UI", 11), text_color=self.colors['text'], width=35).pack(side='left', padx=(10,5))
         self.fg_color_var = tk.StringVar(value=self.config.get("fg_color", "#e0e0e0"))
-        self.fg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.fg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_fg_color)
-        self.fg_color_btn.pack(side='left', padx=(2, 10))
+        self.fg_color_btn = ctk.CTkButton(
+            colors_row,
+            text="",
+            width=35,
+            height=28,
+            fg_color=self.fg_color_var.get(),
+            hover_color=self.fg_color_var.get(),
+            border_width=2,
+            border_color=self.colors['accent'],
+            corner_radius=6,
+            command=self._pick_fg_color
+        )
+        self.fg_color_btn.pack(side='left', padx=3)
 
         # Accent color
-        ttk.Label(colors_frame, text="Accent:").pack(side='left')
+        ctk.CTkLabel(colors_row, text="Accent:", font=("Segoe UI", 11), text_color=self.colors['text'], width=45).pack(side='left', padx=(10,5))
         self.accent_color_var = tk.StringVar(value=self.config.get("accent_color", "#e94560"))
-        self.accent_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                          bg=self.accent_color_var.get(), relief='solid', bd=1,
-                                          cursor='hand2', command=self._pick_accent_color)
-        self.accent_color_btn.pack(side='left', padx=2)
+        self.accent_color_btn = ctk.CTkButton(
+            colors_row,
+            text="",
+            width=35,
+            height=28,
+            fg_color=self.accent_color_var.get(),
+            hover_color=self.accent_color_var.get(),
+            border_width=2,
+            border_color=self.colors['accent'],
+            corner_radius=6,
+            command=self._pick_accent_color
+        )
+        self.accent_color_btn.pack(side='left', padx=3)
+
+        # Card BG color
+        ctk.CTkLabel(colors_row, text="Card:", font=("Segoe UI", 11), text_color=self.colors['text'], width=35).pack(side='left', padx=(10,5))
+        self.card_bg_color_var = tk.StringVar(value=self.config.get("card_bg_color", self.colors['bg_card']))
+        self.card_bg_color_btn = ctk.CTkButton(
+            colors_row,
+            text="",
+            width=35,
+            height=28,
+            fg_color=self.card_bg_color_var.get(),
+            hover_color=self.card_bg_color_var.get(),
+            border_width=2,
+            border_color=self.colors['accent'],
+            corner_radius=6,
+            command=self._pick_card_bg_color
+        )
+        self.card_bg_color_btn.pack(side='left', padx=3)
 
         # Transparency slider
-        trans_frame = ttk.Frame(frame)
-        trans_frame.pack(fill='x', padx=10, pady=2)
-        ttk.Label(trans_frame, text="Transparency:").pack(side='left')
+        trans_row = ctk.CTkFrame(appearance_content, fg_color="transparent")
+        trans_row.pack(fill='x', pady=10)
+        ctk.CTkLabel(trans_row, text="Transparency:", font=("Segoe UI", 12), text_color=self.colors['text'], width=120, anchor='w').pack(side='left')
         loaded_trans = self.config.get("transparency", 100)
         self.transparency_var = tk.IntVar(value=loaded_trans)
-        trans_slider = ttk.Scale(trans_frame, from_=50, to=100, variable=self.transparency_var,
-                                orient='horizontal', length=100, command=self._on_transparency_change)
-        trans_slider.pack(side='left', padx=5)
-        self.trans_label = ttk.Label(trans_frame, text=f"{loaded_trans}%")
+        trans_slider = ctk.CTkSlider(
+            trans_row,
+            from_=50,
+            to=100,
+            variable=self.transparency_var,
+            width=150,
+            command=self._on_transparency_change,
+            fg_color=self.colors['bg_light'],
+            progress_color=self.colors['highlight'],
+            button_color=self.colors['highlight'],
+            button_hover_color=self.colors['hover']
+        )
+        trans_slider.pack(side='left', padx=10)
+        self.trans_label = ctk.CTkLabel(trans_row, text=f"{loaded_trans}%", font=("Segoe UI", 11), text_color=self.colors['text'], width=40)
         self.trans_label.pack(side='left')
 
         # Apply initial transparency
         self._apply_transparency()
 
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
+        # Export/Import buttons
+        export_row = ctk.CTkFrame(appearance_content, fg_color="transparent")
+        export_row.pack(fill='x', pady=(15, 5))
+        ctk.CTkButton(
+            export_row,
+            text="Export Settings",
+            width=140,
+            height=32,
+            fg_color=self.colors['bg_light'],
+            hover_color=self.colors['hover'],
+            text_color=self.colors['text'],
+            corner_radius=8,
+            command=self.export_all_settings
+        ).pack(side='left', padx=5)
+        ctk.CTkButton(
+            export_row,
+            text="Import Settings",
+            width=140,
+            height=32,
+            fg_color=self.colors['bg_light'],
+            hover_color=self.colors['hover'],
+            text_color=self.colors['text'],
+            corner_radius=8,
+            command=self.import_all_settings
+        ).pack(side='left', padx=5)
 
-        # ===== GLOBAL EXPORT/IMPORT =====
-        ttk.Label(frame, text="── All Settings ──", style='Header.TLabel').pack(pady=(5, 5))
-        global_btn_frame = ttk.Frame(frame)
-        global_btn_frame.pack(pady=5)
-        ttk.Button(global_btn_frame, text="Export All", width=10, command=self.export_all_settings).pack(side='left', padx=2)
-        ttk.Button(global_btn_frame, text="Import All", width=10, command=self.import_all_settings).pack(side='left', padx=2)
-
-        # ===== RESET ALL =====
-        ttk.Button(frame, text="Reset ALL Settings", command=self.reset_all_settings).pack(pady=5)
+        # Reset button
+        ctk.CTkButton(
+            appearance_content,
+            text="Reset All Settings",
+            width=290,
+            height=32,
+            fg_color=self.colors['accent'],
+            hover_color="#c73d52",
+            text_color=self.colors['text'],
+            corner_radius=8,
+            command=self.reset_all_settings
+        ).pack(pady=(10, 5))
 
 
     def create_slider(self, parent, label, config_key, default, min_val, max_val, unit, bold=False, tooltip=None):
@@ -1341,7 +1594,7 @@ class MainApp:
         self.recording_dc_outbound = False
         self.recording_dc_inbound = False
         self.recording_tamper = False
-        self.mine_record_btn.config(text="...")
+        self.mine_record_btn.configure(text="...")
         self.mine_hotkey_var.set("Press key...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -1473,7 +1726,7 @@ class MainApp:
         def on_click(event):
             if current_dir[0]:
                 self.mine_q_direction_var.set(current_dir[0])
-                self.mine_q_dir_btn.config(text=current_dir[0])
+                self.mine_q_dir_btn.configure(text=current_dir[0])
                 self.save_settings()
             close_picker()
 
@@ -1543,7 +1796,7 @@ class MainApp:
         """Record mine drag path - drag item to ground"""
         from pynput import mouse
 
-        self.mine_drag_btn.config(text="Recording...")
+        self.mine_drag_btn.configure(text="Recording...")
         self.show_overlay("DRAG item to ground", force=True)
         self._mine_drag_started = False
         self._mine_drag_start_time = None
@@ -1577,7 +1830,7 @@ class MainApp:
                 self.config["mine_drop_pos"] = list(self.mine_drop_pos)
                 self.save_settings()
                 self.mine_drag_var.set(f"Slot:{list(self.mine_slot_pos)} Drop:{list(self.mine_drop_pos)}")
-                self.root.after(0, lambda: self.mine_drag_btn.config(text="Record"))
+                self.root.after(0, lambda: self.mine_drag_btn.configure(text="Record"))
                 self.root.after(0, lambda: self.show_overlay("Drag recorded!", force=True))
                 return False  # Stop listener
 
@@ -1590,11 +1843,11 @@ class MainApp:
         text = self.colors['text']
         # Update name entry
         if hasattr(self, 'macro_name_entry'):
-            self.macro_name_entry.config(bg=bg_light, fg=text, insertbackground=text,
+            self.macro_name_entry.configure(bg=bg_light, fg=text, insertbackground=text,
                                          highlightbackground=self.colors.get('bg_lighter', '#555555'))
         # Update hotkey entry
         if hasattr(self, 'macro_hotkey_entry'):
-            self.macro_hotkey_entry.config(bg=bg_light, fg=text, readonlybackground=bg_light)
+            self.macro_hotkey_entry.configure(bg=bg_light, fg=text, readonlybackground=bg_light)
 
     def _on_macro_tab_click(self, index):
         """Switch to a different macro tab"""
@@ -1715,7 +1968,7 @@ class MainApp:
         self.macro_hotkey_var.set(macro.get("hotkey", ""))
         speed = macro.get("speed", 1.0)
         self.macro_speed_var.set(speed)
-        self.macro_speed_label.config(text=f"{speed:.1f}x")
+        self.macro_speed_label.configure(text=f"{speed:.1f}x")
         self.macro_keep_timing_var.set(macro.get("keep_timing", False))
         # Repeat settings
         self.macro_repeat_var.set(macro.get("repeat", False))
@@ -1724,9 +1977,9 @@ class MainApp:
         self.macro_repeat_delay_var.set(str(macro.get("repeat_delay", 0)))
         # Update infinite state
         if self.macro_repeat_infinite_var.get():
-            self.macro_repeat_times_entry.config(state='disabled')
+            self.macro_repeat_times_entry.configure(state='disabled')
         else:
-            self.macro_repeat_times_entry.config(state='normal')
+            self.macro_repeat_times_entry.configure(state='normal')
         # Update status
         events = macro.get("events", [])
         if events:
@@ -1759,7 +2012,7 @@ class MainApp:
         # Round to 1 decimal place
         speed = round(speed, 1)
         self.macro_speed_var.set(speed)
-        self.macro_speed_label.config(text=f"{speed:.1f}x")
+        self.macro_speed_label.configure(text=f"{speed:.1f}x")
         self._save_current_macro_from_ui()
 
     def _on_macro_keep_timing_change(self):
@@ -1773,9 +2026,9 @@ class MainApp:
     def _on_macro_infinite_change(self):
         """Called when infinite repeat checkbox changes"""
         if self.macro_repeat_infinite_var.get():
-            self.macro_repeat_times_entry.config(state='disabled')
+            self.macro_repeat_times_entry.configure(state='disabled')
         else:
-            self.macro_repeat_times_entry.config(state='normal')
+            self.macro_repeat_times_entry.configure(state='normal')
         self._save_current_macro_from_ui()
 
     def _validate_repeat_times(self, event=None):
@@ -1810,7 +2063,7 @@ class MainApp:
         if getattr(self, '_macro_stop', True) == False:
             # Currently playing, stop it
             self._macro_stop = True
-            self.macro_play_btn.config(text="Play")
+            self.macro_play_btn.configure(text="Play")
             self.macro_status_var.set("Stopped")
         else:
             # Not playing, start it
@@ -1819,7 +2072,7 @@ class MainApp:
     def _start_recording_macro_hotkey(self):
         """Start recording a hotkey for the current macro"""
         self._recording_macro_hotkey = True
-        self.macro_hk_btn.config(text="...")
+        self.macro_hk_btn.configure(text="...")
         self.macro_hotkey_var.set("Press key...")
         self.root.bind("<KeyPress>", self._on_macro_hotkey_press)
         self.root.focus_force()
@@ -1833,7 +2086,7 @@ class MainApp:
         if key in ('escape', 'esc'):
             # Cancel recording
             self.macro_hotkey_var.set(self._get_current_macro().get("hotkey", ""))
-            self.macro_hk_btn.config(text="Set")
+            self.macro_hk_btn.configure(text="Set")
             self._recording_macro_hotkey = False
             self.root.unbind("<KeyPress>")
             return
@@ -1861,7 +2114,7 @@ class MainApp:
             parts.append(mapped_key)
             hotkey_str = '+'.join(parts)
             self.macro_hotkey_var.set(hotkey_str)
-            self.macro_hk_btn.config(text="Set")
+            self.macro_hk_btn.configure(text="Set")
             self._recording_macro_hotkey = False
             self.root.unbind("<KeyPress>")
             self._save_current_macro_from_ui()
@@ -1872,7 +2125,7 @@ class MainApp:
         """Record a custom macro - Ctrl+Enter to start/stop"""
         from pynput import mouse, keyboard as kb
 
-        self.macro_record_btn.config(text="Ctrl+Enter...")
+        self.macro_record_btn.configure(text="Ctrl+Enter...")
         self.macro_status_var.set("Press Ctrl+Enter to start")
         self.show_overlay("Press Ctrl+Enter to START", force=True)
 
@@ -1906,7 +2159,7 @@ class MainApp:
                     self._custom_macro_keys_held.clear()
                     self._custom_macro_recording = []
                     self._macro_rec_start_time = time.perf_counter()
-                    self.root.after(0, lambda: self.macro_record_btn.config(text="Recording..."))
+                    self.root.after(0, lambda: self.macro_record_btn.configure(text="Recording..."))
                     self.root.after(0, lambda: self.macro_status_var.set("Recording... Ctrl+Enter to stop"))
                     self.root.after(0, lambda: self.show_overlay("Recording... Ctrl+Enter to stop", force=True))
                 else:
@@ -1972,7 +2225,7 @@ class MainApp:
         """Save the recording to current macro"""
         if len(self._custom_macro_recording) < 2:
             self.macro_status_var.set("Recording too short")
-            self.macro_record_btn.config(text="Record")
+            self.macro_record_btn.configure(text="Record")
             self.show_overlay("Recording cancelled - too short", force=True)
             return
 
@@ -1984,7 +2237,7 @@ class MainApp:
 
         num_events = len(self._custom_macro_recording)
         self.macro_status_var.set(f"Recorded: {num_events} events")
-        self.macro_record_btn.config(text="Record")
+        self.macro_record_btn.configure(text="Record")
         self.show_overlay(f"Saved {num_events} events", force=True)
         print(f"[MACRO REC] Saved {num_events} events")
 
@@ -2017,12 +2270,12 @@ class MainApp:
         def on_esc():
             if not self._macro_stop:
                 self._macro_stop = True
-                self.root.after(0, lambda: self.macro_play_btn.config(text="Play"))
+                self.root.after(0, lambda: self.macro_play_btn.configure(text="Play"))
                 self.root.after(0, lambda: self.macro_status_var.set("Cancelled"))
                 self.root.after(0, lambda: self.show_overlay("Macro cancelled", force=True))
         self._macro_esc_hook = keyboard.on_press_key('esc', lambda e: on_esc(), suppress=False)
 
-        self.macro_play_btn.config(text="Stop")
+        self.macro_play_btn.configure(text="Stop")
         self.macro_status_var.set("Playing macro... (ESC to cancel)")
 
         def playback():
@@ -2179,7 +2432,7 @@ class MainApp:
                     keyboard.unhook(self._macro_esc_hook)
                 except:
                     pass
-            self.root.after(0, lambda: self.macro_play_btn.config(text="Play"))
+            self.root.after(0, lambda: self.macro_play_btn.configure(text="Play"))
             if not self._macro_stop:
                 self.root.after(0, lambda: self.macro_status_var.set("Playback complete"))
                 self.root.after(0, lambda: self.show_overlay("Macro done", force=True))
@@ -2191,7 +2444,7 @@ class MainApp:
         """Record mine drag path - drag item to ground"""
         from pynput import mouse
 
-        self.mine_drag_btn.config(text="Recording...")
+        self.mine_drag_btn.configure(text="Recording...")
         self.show_overlay("DRAG item to ground", force=True)
         self._mine_drag_started = False
         self._mine_drag_start_time = None
@@ -2224,7 +2477,7 @@ class MainApp:
                 self.config["mine_drag_end"] = list(self.mine_drag_end)
                 save_config(self.config)
                 self.mine_drag_var.set(f"{self.mine_drag_start} → {self.mine_drag_end}")
-                self.root.after(0, lambda: self.mine_drag_btn.config(text="Record"))
+                self.root.after(0, lambda: self.mine_drag_btn.configure(text="Record"))
                 self.root.after(0, lambda: self._update_all_indicators())
                 self.root.after(0, lambda: self.show_overlay("Recorded!", force=True))
                 print(f"[MINE] Drag: {self.mine_drag_start} → {self.mine_drag_end}")
@@ -2246,7 +2499,7 @@ class MainApp:
             self._mine_recording_cancelled = True
             if listener_ref[0]:
                 listener_ref[0].stop()
-            self.root.after(0, lambda: self.mine_drag_btn.config(text="Record"))
+            self.root.after(0, lambda: self.mine_drag_btn.configure(text="Record"))
             self.root.after(0, lambda: self.show_overlay("Cancelled", force=True))
             self.stop_all_macros()
             if esc_hook_ref[0]:
@@ -2266,7 +2519,7 @@ class MainApp:
         self.recording_dc_outbound = False
         self.recording_dc_inbound = False
         self.recording_tamper = False
-        self.triggernade_record_btn.config(text="...")
+        self.triggernade_record_btn.configure(text="...")
         self.triggernade_hotkey_var.set("Press key...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -2279,7 +2532,7 @@ class MainApp:
         """Record quick drop positions - right-click starts, left-click captures drop position"""
         from pynput import mouse
 
-        self.quickdrop_pos_btn.config(text="Right-click...")
+        self.quickdrop_pos_btn.configure(text="Right-click...")
         self.show_overlay("RIGHT-CLICK on item", force=True)
         self._quickdrop_rclick_pos = None
 
@@ -2290,7 +2543,7 @@ class MainApp:
             if button == mouse.Button.right and self._quickdrop_rclick_pos is None:
                 # First: right-click position
                 self._quickdrop_rclick_pos = (x, y)
-                self.root.after(0, lambda: self.quickdrop_pos_btn.config(text="Left-click..."))
+                self.root.after(0, lambda: self.quickdrop_pos_btn.configure(text="Left-click..."))
                 self.root.after(0, lambda: self.show_overlay("LEFT-CLICK 'Drop to Ground'", force=True))
                 print(f"[QUICKDROP] Right-click at {x}, {y}")
 
@@ -2302,7 +2555,7 @@ class MainApp:
                 self.config["quickdrop_lclick_pos"] = list(self.quickdrop_lclick_pos)
                 save_config(self.config)
                 self.quickdrop_pos_var.set(f"R:{list(self.quickdrop_rclick_pos)} L:{list(self.quickdrop_lclick_pos)}")
-                self.root.after(0, lambda: self.quickdrop_pos_btn.config(text="Record Pos"))
+                self.root.after(0, lambda: self.quickdrop_pos_btn.configure(text="Record Pos"))
                 self.root.after(0, lambda: self.show_overlay("Recorded!", force=True))
                 print(f"[QUICKDROP] Left-click at {x}, {y}")
                 print(f"[QUICKDROP] Positions: R:{self.quickdrop_rclick_pos} L:{self.quickdrop_lclick_pos}")
@@ -2317,7 +2570,7 @@ class MainApp:
             return  # Already recording
 
         self.recording_drag = True
-        self.drag_record_btn.config(text="10...")
+        self.drag_record_btn.configure(text="10...")
         self.drag_label_var.set("Get ready...")
 
         # Start countdown
@@ -2329,7 +2582,7 @@ class MainApp:
             return  # Cancelled
 
         if seconds_left > 0:
-            self.drag_record_btn.config(text=f"{seconds_left}...")
+            self.drag_record_btn.configure(text=f"{seconds_left}...")
             self.show_overlay(f"Drag recording in {seconds_left}...", force=True)
             self.root.after(1000, lambda: self._drag_countdown(seconds_left - 1))
         else:
@@ -2340,7 +2593,7 @@ class MainApp:
         """Actually start the mouse listener for drag recording"""
         from pynput import mouse
 
-        self.drag_record_btn.config(text="DRAG NOW")
+        self.drag_record_btn.configure(text="DRAG NOW")
         self.drag_label_var.set("Click and drag item!")
         self.show_overlay("DRAG NOW!", force=True)
 
@@ -2366,7 +2619,7 @@ class MainApp:
                     self.root.after(0, lambda: self.drag_label_var.set(
                         f"({self.drag_start[0]},{self.drag_start[1]}) → ({self.drag_end[0]},{self.drag_end[1]})"
                     ))
-                    self.root.after(0, lambda: self.drag_record_btn.config(text="Record Drag"))
+                    self.root.after(0, lambda: self.drag_record_btn.configure(text="Record Drag"))
 
                     # Save to config
                     self.config["drag_start"] = list(self.drag_start)
@@ -2454,7 +2707,7 @@ class MainApp:
         """Record triggernade drag path - drag item to ground"""
         from pynput import mouse
 
-        self.trig_drag_btn.config(text="Recording...")
+        self.trig_drag_btn.configure(text="Recording...")
         self.show_overlay("DRAG item to ground", force=True)
         self._trig_drag_started = False
         self._trig_drag_start_time = None
@@ -2487,7 +2740,7 @@ class MainApp:
                 self.config["trig_drag_end"] = list(self.trig_drag_end)
                 save_config(self.config)
                 self.trig_drag_var.set(f"{self.trig_drag_start} → {self.trig_drag_end}")
-                self.root.after(0, lambda: self.trig_drag_btn.config(text="Record"))
+                self.root.after(0, lambda: self.trig_drag_btn.configure(text="Record"))
                 self.root.after(0, lambda: self._update_all_indicators())
                 self.root.after(0, lambda: self.show_overlay("Recorded!", force=True))
                 print(f"[TRIG] Drag: {self.trig_drag_start} → {self.trig_drag_end}")
@@ -2509,7 +2762,7 @@ class MainApp:
             self._drag_recording_cancelled = True
             if listener_ref[0]:
                 listener_ref[0].stop()
-            self.root.after(0, lambda: self.trig_drag_btn.config(text="Record"))
+            self.root.after(0, lambda: self.trig_drag_btn.configure(text="Record"))
             self.root.after(0, lambda: self.show_overlay("Cancelled", force=True))
             self.stop_all_macros()
             if esc_hook_ref[0]:
@@ -2590,12 +2843,12 @@ class MainApp:
 
     def start_slot_recording(self):
         """Record drop position - click where the item slot is"""
-        self.slot_record_btn.config(text="3...")
+        self.slot_record_btn.configure(text="3...")
         self._slot_countdown(3)
 
     def _slot_countdown(self, seconds_left):
         if seconds_left > 0:
-            self.slot_record_btn.config(text=f"{seconds_left}...")
+            self.slot_record_btn.configure(text=f"{seconds_left}...")
             self.show_overlay(f"Click slot in {seconds_left}...", force=True)
             self.root.after(1000, lambda: self._slot_countdown(seconds_left - 1))
         else:
@@ -2605,7 +2858,7 @@ class MainApp:
         """Listen for click to record drop position"""
         from pynput import mouse
 
-        self.slot_record_btn.config(text="CLICK!")
+        self.slot_record_btn.configure(text="CLICK!")
         self.show_overlay("CLICK ON SLOT!", force=True)
 
         def on_click(x, y, button, pressed):
@@ -2617,7 +2870,7 @@ class MainApp:
                 save_config(self.config)
 
                 self.root.after(0, lambda: self.slot_pos_var.set(f"({x}, {y})"))
-                self.root.after(0, lambda: self.slot_record_btn.config(text="Record"))
+                self.root.after(0, lambda: self.slot_record_btn.configure(text="Record"))
                 self.root.after(0, lambda: self.show_overlay(f"Position: ({x}, {y})", force=True))
                 print(f"[SLOT] Recorded drop position: ({x}, {y})")
                 return False  # Stop listener
@@ -2701,31 +2954,31 @@ class MainApp:
         if key == 'esc':
             if self.recording_triggernade:
                 self.triggernade_hotkey_var.set("")
-                self.triggernade_record_btn.config(text="Set")
+                self.triggernade_record_btn.configure(text="Set")
                 self.recording_triggernade = False
             elif self.recording_mine:
                 self.mine_hotkey_var.set("")
-                self.mine_record_btn.config(text="Set")
+                self.mine_record_btn.configure(text="Set")
                 self.recording_mine = False
             elif self.recording_stop:
                 self.stop_hotkey_var.set("")
-                self.stop_record_btn.config(text="Set")
+                self.stop_record_btn.configure(text="Set")
                 self.recording_stop = False
             elif self.recording_dc_both:
                 self.dc_both_hotkey_var.set("")
-                self.dc_both_record_btn.config(text="Set")
+                self.dc_both_record_btn.configure(text="Set")
                 self.recording_dc_both = False
             elif self.recording_dc_outbound:
                 self.dc_outbound_hotkey_var.set("")
-                self.dc_outbound_record_btn.config(text="Set")
+                self.dc_outbound_record_btn.configure(text="Set")
                 self.recording_dc_outbound = False
             elif self.recording_dc_inbound:
                 self.dc_inbound_hotkey_var.set("")
-                self.dc_inbound_record_btn.config(text="Set")
+                self.dc_inbound_record_btn.configure(text="Set")
                 self.recording_dc_inbound = False
             elif self.recording_tamper:
                 self.tamper_hotkey_var.set("")
-                self.tamper_record_btn.config(text="Set")
+                self.tamper_record_btn.configure(text="Set")
                 self.recording_tamper = False
             self.root.unbind("<KeyPress>")
             self.root.update_idletasks()  # Force GUI refresh
@@ -2754,31 +3007,31 @@ class MainApp:
 
             if self.recording_triggernade:
                 self.triggernade_hotkey_var.set(hotkey)
-                self.triggernade_record_btn.config(text="Record")
+                self.triggernade_record_btn.configure(text="Record")
                 self.recording_triggernade = False
             elif self.recording_mine:
                 self.mine_hotkey_var.set(hotkey)
-                self.mine_record_btn.config(text="Record")
+                self.mine_record_btn.configure(text="Record")
                 self.recording_mine = False
             elif self.recording_stop:
                 self.stop_hotkey_var.set(hotkey)
-                self.stop_record_btn.config(text="Record")
+                self.stop_record_btn.configure(text="Record")
                 self.recording_stop = False
             elif self.recording_dc_both:
                 self.dc_both_hotkey_var.set(hotkey)
-                self.dc_both_record_btn.config(text="Record")
+                self.dc_both_record_btn.configure(text="Record")
                 self.recording_dc_both = False
             elif self.recording_dc_outbound:
                 self.dc_outbound_hotkey_var.set(hotkey)
-                self.dc_outbound_record_btn.config(text="Record")
+                self.dc_outbound_record_btn.configure(text="Record")
                 self.recording_dc_outbound = False
             elif self.recording_dc_inbound:
                 self.dc_inbound_hotkey_var.set(hotkey)
-                self.dc_inbound_record_btn.config(text="Record")
+                self.dc_inbound_record_btn.configure(text="Record")
                 self.recording_dc_inbound = False
             elif self.recording_tamper:
                 self.tamper_hotkey_var.set(hotkey)
-                self.tamper_record_btn.config(text="Record")
+                self.tamper_record_btn.configure(text="Record")
                 self.recording_tamper = False
             self.root.unbind("<KeyPress>")
             self.root.update_idletasks()  # Force GUI refresh
@@ -2837,9 +3090,21 @@ class MainApp:
         style.configure('TSeparator', background=highlight)
 
         # Update root
-        self.root.configure(bg=bg)
+        self.root.configure(fg_color=bg)
 
-        # Update title bar to use bg_light
+        # Update modern CustomTkinter widgets
+        if hasattr(self, 'canvas'):
+            self.canvas.configure(fg_color=bg)
+        if hasattr(self, 'notebook'):
+            self.notebook.configure(
+                fg_color=bg,
+                segmented_button_fg_color=self.colors.get('bg_card', bg_light),
+                segmented_button_selected_color=highlight,
+                segmented_button_unselected_color=bg_light,
+                segmented_button_unselected_hover_color=self.colors.get('hover', bg_light)
+            )
+        
+        # Update title bar to use bg_light (legacy)
         self._update_title_bar_colors()
 
     def _update_title_bar_colors(self):
@@ -2847,10 +3112,10 @@ class MainApp:
         bg_light = self.colors['bg_light']
         text = self.colors['text']
         if hasattr(self, 'title_bar'):
-            self.title_bar.config(bg=bg_light)
+            self.title_bar.configure(bg=bg_light)
             for child in self.title_bar.winfo_children():
                 if isinstance(child, tk.Label):
-                    child.config(bg=bg_light, fg=text)
+                    child.configure(bg=bg_light, fg=text)
 
     def _pick_bg_color(self):
         """Open color picker for background color"""
@@ -2862,7 +3127,6 @@ class MainApp:
     def _set_bg_color(self, color):
         """Set the background color and derive companion colors"""
         self.bg_color_var.set(color)
-        self.bg_color_btn.config(bg=color)
         self.colors['bg'] = color
         # Derive companion colors - adjust direction based on luminance
         self.colors['bg_light'] = self._adjust_color(color, 25)  # For inputs, sliders
@@ -2870,8 +3134,13 @@ class MainApp:
         self.config['bg_color'] = color
         self.save_settings()
         self._update_theme_colors()
-        self._rebuild_ui_colors()
-        self._build_macro_tabs()
+        # Remember current tab before rebuilding
+        current_tab = self.notebook.get() if hasattr(self, 'notebook') else None
+        # Rebuild the entire UI to apply new colors
+        self.build_ui()
+        # Restore the tab selection
+        if current_tab and hasattr(self, 'notebook'):
+            self.notebook.set(current_tab)
 
     def _pick_fg_color(self):
         """Open color picker for foreground/text color"""
@@ -2883,11 +3152,17 @@ class MainApp:
     def _set_fg_color(self, color):
         """Set the foreground/text color"""
         self.fg_color_var.set(color)
-        self.fg_color_btn.config(bg=color)
         self.colors['text'] = color
         self.config['fg_color'] = color
         self.save_settings()
         self._update_theme_colors()
+        # Remember current tab before rebuilding
+        current_tab = self.notebook.get() if hasattr(self, 'notebook') else None
+        # Rebuild the entire UI to apply new colors
+        self.build_ui()
+        # Restore the tab selection
+        if current_tab and hasattr(self, 'notebook'):
+            self.notebook.set(current_tab)
 
     def _pick_accent_color(self):
         """Open color picker for accent color"""
@@ -2899,12 +3174,39 @@ class MainApp:
     def _set_accent_color(self, color):
         """Set the accent color and update UI"""
         self.accent_color_var.set(color)
-        self.accent_color_btn.config(bg=color)
         self.colors['highlight'] = color
         self.config['accent_color'] = color
         self.save_settings()
         self._update_theme_colors()
-        self._build_macro_tabs()
+        # Remember current tab before rebuilding
+        current_tab = self.notebook.get() if hasattr(self, 'notebook') else None
+        # Rebuild the entire UI to apply new colors
+        self.build_ui()
+        # Restore the tab selection
+        if current_tab and hasattr(self, 'notebook'):
+            self.notebook.set(current_tab)
+
+    def _pick_card_bg_color(self):
+        """Open color picker for card background color"""
+        from tkinter import colorchooser
+        color = colorchooser.askcolor(color=self.card_bg_color_var.get(), title="Choose Card Background Color")
+        if color[1]:
+            self._set_card_bg_color(color[1])
+
+    def _set_card_bg_color(self, color):
+        """Set the card background color and update UI"""
+        self.card_bg_color_var.set(color)
+        self.colors['bg_card'] = color
+        self.config['card_bg_color'] = color
+        self.save_settings()
+        self._update_theme_colors()
+        # Remember current tab before rebuilding
+        current_tab = self.notebook.get() if hasattr(self, 'notebook') else None
+        # Rebuild the entire UI to apply new colors
+        self.build_ui()
+        # Restore the tab selection
+        if current_tab and hasattr(self, 'notebook'):
+            self.notebook.set(current_tab)
 
     def _get_luminance(self, hex_color):
         """Get perceived luminance of a color (0-255)"""
@@ -2957,7 +3259,7 @@ class MainApp:
         """Called when transparency slider changes"""
         trans = int(float(value))
         self.transparency_var.set(trans)
-        self.trans_label.config(text=f"{trans}%")
+        self.trans_label.configure(text=f"{trans}%")
         self.config['transparency'] = trans
         self.save_settings()
         self._apply_transparency()
@@ -2976,9 +3278,9 @@ class MainApp:
 
     def _reset_dc_buttons(self):
         """Reset all DC buttons to default state"""
-        self.dc_both_btn.config(text="DC BOTH", bg=self.colors['bg_light'])
-        self.dc_outbound_btn.config(text="DC OUTBOUND", bg=self.colors['bg_light'])
-        self.dc_inbound_btn.config(text="DC INBOUND", bg=self.colors['bg_light'])
+        self.dc_both_btn.configure(text="DC BOTH", bg=self.colors['bg_light'])
+        self.dc_outbound_btn.configure(text="DC OUTBOUND", bg=self.colors['bg_light'])
+        self.dc_inbound_btn.configure(text="DC INBOUND", bg=self.colors['bg_light'])
 
     def toggle_dc_both(self):
         """Toggle disconnect both inbound + outbound"""
@@ -2990,7 +3292,7 @@ class MainApp:
         else:
             start_packet_drop(outbound=True, inbound=True)
             self._reset_dc_buttons()
-            self.dc_both_btn.config(text="RECONNECT", bg=self.colors['highlight'])
+            self.dc_both_btn.configure(text="RECONNECT", bg=self.colors['highlight'])
             self.root.after(0, lambda: self.show_overlay("DC BOTH"))
 
     def toggle_dc_outbound(self):
@@ -3003,7 +3305,7 @@ class MainApp:
         else:
             start_packet_drop(outbound=True, inbound=False)
             self._reset_dc_buttons()
-            self.dc_outbound_btn.config(text="RECONNECT", bg=self.colors['highlight'])
+            self.dc_outbound_btn.configure(text="RECONNECT", bg=self.colors['highlight'])
             self.root.after(0, lambda: self.show_overlay("DC OUTBOUND"))
 
     def toggle_dc_inbound(self):
@@ -3016,19 +3318,19 @@ class MainApp:
         else:
             start_packet_drop(outbound=False, inbound=True)
             self._reset_dc_buttons()
-            self.dc_inbound_btn.config(text="RECONNECT", bg=self.colors['highlight'])
+            self.dc_inbound_btn.configure(text="RECONNECT", bg=self.colors['highlight'])
             self.root.after(0, lambda: self.show_overlay("DC INBOUND"))
 
     def toggle_tamper(self):
         """Toggle packet tampering - corrupts packets but still sends them"""
         if self.tampering:
             stop_packet_tamper()
-            self.tamper_btn.config(text="TAMPER", bg=self.colors['bg_light'])
+            self.tamper_btn.configure(text="TAMPER", bg=self.colors['bg_light'])
             self.tampering = False
             self.root.after(0, lambda: self.show_overlay("TAMPER OFF"))
         else:
             start_packet_tamper(outbound=True, inbound=True)
-            self.tamper_btn.config(text="STOP TAMPER", bg=self.colors['warning'])
+            self.tamper_btn.configure(text="STOP TAMPER", bg=self.colors['warning'])
             self.tampering = True
             self.root.after(0, lambda: self.show_overlay("TAMPER ON"))
 
@@ -3041,7 +3343,7 @@ class MainApp:
         self.recording_tamper = False
         self.recording_triggernade = False
         self.recording_mine = False
-        self.dc_both_record_btn.config(text="...")
+        self.dc_both_record_btn.configure(text="...")
         self.dc_both_hotkey_var.set("...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -3055,7 +3357,7 @@ class MainApp:
         self.recording_tamper = False
         self.recording_triggernade = False
         self.recording_mine = False
-        self.dc_outbound_record_btn.config(text="...")
+        self.dc_outbound_record_btn.configure(text="...")
         self.dc_outbound_hotkey_var.set("...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -3069,7 +3371,7 @@ class MainApp:
         self.recording_tamper = False
         self.recording_triggernade = False
         self.recording_mine = False
-        self.dc_inbound_record_btn.config(text="...")
+        self.dc_inbound_record_btn.configure(text="...")
         self.dc_inbound_hotkey_var.set("...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -3083,7 +3385,7 @@ class MainApp:
         self.recording_dc_inbound = False
         self.recording_triggernade = False
         self.recording_mine = False
-        self.tamper_record_btn.config(text="...")
+        self.tamper_record_btn.configure(text="...")
         self.tamper_hotkey_var.set("...")
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.focus_force()
@@ -3179,7 +3481,7 @@ class MainApp:
         # Q radial mode with default direction
         self.mine_q_mode_var.set("radial")
         self.mine_q_direction_var.set("S")
-        self.mine_q_dir_btn.config(text="S")
+        self.mine_q_dir_btn.configure(text="S")
         # Default positions (for 4K resolution)
         self.mine_drag_start = (3032, 1236)
         self.mine_drag_end = (3171, 1593)
@@ -3323,7 +3625,7 @@ class MainApp:
         if "mine_q_mode" in data: self.mine_q_mode_var.set(data["mine_q_mode"])
         if "mine_q_direction" in data:
             self.mine_q_direction_var.set(data["mine_q_direction"])
-            self.mine_q_dir_btn.config(text=data["mine_q_direction"])
+            self.mine_q_dir_btn.configure(text=data["mine_q_direction"])
         if "mine_nudge" in data: self.mine_nudge_var.set(data["mine_nudge"])
         if "mine_nudge_px" in data: self.mine_nudge_px_var.set(data["mine_nudge_px"])
         if "mine_slot_pos" in data:
@@ -3540,7 +3842,7 @@ class MainApp:
                 self.mine_stop = False
                 self.triggernade_running = True
                 self.root.after(0, lambda: self.triggernade_status_var.set("RUNNING"))
-                self.root.after(0, lambda: self.triggernade_status_label.config(foreground="orange"))
+                self.root.after(0, lambda: self.triggernade_status_label.configure(foreground="orange"))
                 self.root.after(0, lambda: self.show_overlay("Wolfpack/Triggernade started"))
                 threading.Thread(target=self.run_triggernade_macro, daemon=True).start()
         finally:
@@ -3560,7 +3862,7 @@ class MainApp:
             self.root.after(0, lambda: self.show_overlay("Record drag positions first!", force=True))
             self.triggernade_running = False
             self.root.after(0, lambda: self.triggernade_status_var.set("Ready"))
-            self.root.after(0, lambda: self.triggernade_status_label.config(foreground="gray"))
+            self.root.after(0, lambda: self.triggernade_status_label.configure(foreground="gray"))
             return
 
         # Validate DC Both hotkey is set if looping is enabled
@@ -3568,7 +3870,7 @@ class MainApp:
             self.root.after(0, lambda: self.show_overlay("Set DC Both hotkey to use Wolfpack loop!", force=True))
             self.triggernade_running = False
             self.root.after(0, lambda: self.triggernade_status_var.set("Ready"))
-            self.root.after(0, lambda: self.triggernade_status_label.config(foreground="gray"))
+            self.root.after(0, lambda: self.triggernade_status_label.configure(foreground="gray"))
             return
 
         print(f"[TRIGGERNADE] Using positions: {self.trig_drag_start} → {self.trig_drag_end}")
@@ -3764,7 +4066,7 @@ class MainApp:
             self.triggernade_running = False
             self.triggernade_stop = False
             self.root.after(0, lambda: self.triggernade_status_var.set("Ready"))
-            self.root.after(0, lambda: self.triggernade_status_label.config(foreground="gray"))
+            self.root.after(0, lambda: self.triggernade_status_label.configure(foreground="gray"))
             self.root.after(0, lambda: self.show_overlay("Wolfpack stopped."))
 
     def on_mine_hotkey(self):
@@ -3784,7 +4086,7 @@ class MainApp:
                 self.triggernade_stop = False
                 self.mine_running = True
                 self.root.after(0, lambda: self.mine_status_var.set("RUNNING"))
-                self.root.after(0, lambda: self.mine_status_label.config(foreground="orange"))
+                self.root.after(0, lambda: self.mine_status_label.configure(foreground="orange"))
                 self.root.after(0, lambda: self.show_overlay("Mine Dupe started"))
                 threading.Thread(target=self.run_mine_macro, daemon=True).start()
         finally:
@@ -3984,7 +4286,7 @@ class MainApp:
             self.mine_running = False
             self.mine_stop = False
             self.root.after(0, lambda: self.mine_status_var.set("Ready"))
-            self.root.after(0, lambda: self.mine_status_label.config(foreground="gray"))
+            self.root.after(0, lambda: self.mine_status_label.configure(foreground="gray"))
             self.root.after(0, lambda: self.show_overlay("Mine Dupe stopped."))
 
     def show_overlay(self, text, force=False):
@@ -4027,7 +4329,7 @@ class MainApp:
         if bbox:
             w, h = bbox[2] - bbox[0] + 40, bbox[3] - bbox[1] + 40
             cx, cy = w // 2, h // 2
-            self.overlay_canvas.config(width=w, height=h)
+            self.overlay_canvas.configure(width=w, height=h)
 
             # Draw black outline (offset in 8 directions)
             for dx, dy in [(-2,-2), (-2,2), (2,-2), (2,2), (-2,0), (2,0), (0,-2), (0,2)]:
@@ -4111,7 +4413,11 @@ if __name__ == "__main__":
             print(f"[OBFUS] Build ID: {BUILD_ID}")
         print("=" * 50)
 
-        root = tk.Tk()
+        # Set CustomTkinter appearance mode and theme
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
+        
+        root = ctk.CTk()
         app = MainApp(root)
 
         # Apply stay-on-top setting from config
