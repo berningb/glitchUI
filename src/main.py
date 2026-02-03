@@ -266,7 +266,7 @@ def save_config(config):
 class MainApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("🐟 fiishy 2.0.0")
+        self.root.title("2.0.0")
         self.root.geometry("750x750")
         self.root.resizable(True, True)  # Allow resize
         
@@ -299,25 +299,33 @@ class MainApp:
         except:
             pass
 
-        # Set window icon - use fish emoji style
+        # Set window icon - fish icon 🐟
         try:
             if getattr(sys, 'frozen', False):
                 base_path = sys._MEIPASS
             else:
                 base_path = os.path.dirname(os.path.abspath(__file__))
             
-            # Look for icon files in assets folder
+            # Look for fish icon files
             icon_dir = os.path.join(os.path.dirname(base_path), "assets", "icons")
-            png_path = os.path.join(icon_dir, "icon.png")
             ico_path = os.path.join(icon_dir, "icon.ico")
+            png_path = os.path.join(icon_dir, "icon.png")
             
-            if os.path.exists(png_path):
-                self.icon_image = tk.PhotoImage(file=png_path)
-                self.root.wm_iconphoto(True, self.icon_image)
-            elif os.path.exists(ico_path):
+            # For CustomTkinter windows, use iconbitmap for .ico files
+            if os.path.exists(ico_path):
                 self.root.iconbitmap(ico_path)
+                print(f"[ICON] Fish icon loaded from: {ico_path}")
+            elif os.path.exists(png_path):
+                # Fallback to PNG
+                self.icon_image = tk.PhotoImage(file=png_path)
+                self.root.iconphoto(True, self.icon_image)
+                print(f"[ICON] Fish icon loaded from: {png_path}")
+            else:
+                print(f"[ICON] No icon files found in {icon_dir}")
         except Exception as e:
-            print(f"[ICON] Using default icon: {e}")
+            print(f"[ICON] Could not load fish icon: {e}")
+            import traceback
+            traceback.print_exc()
 
         self.config = load_config()
 
@@ -1027,7 +1035,7 @@ class MainApp:
         self.dc_both_record_btn.pack(side='left')
 
         # Snaphook Card
-        card, snap_frame = self._create_action_card(frame, "🪝 Snaphook", "Open inv → Drag item → Close inv (no DC)", has_action=True)
+        card, snap_frame = self._create_action_card(frame, "🪝 Snaphook", "Quick switches util with safepocket", has_action=True)
         
         # Left side - indicator and title
         left_side = ctk.CTkFrame(snap_frame, fg_color="transparent")
@@ -1065,7 +1073,7 @@ class MainApp:
         
         desc_label = ctk.CTkLabel(
             title_frame,
-            text="Open inv → Drag item → Close inv (no DC)",
+            text="Quick switches util with safepocket",
             font=("Segoe UI", 10),
             text_color=self.colors['text_dim']
         )
@@ -1168,7 +1176,7 @@ class MainApp:
         
         desc_label = ctk.CTkLabel(
             title_frame,
-            text="Keybind + Drag action for throwables",
+            text="Throw → DC → Drop → Reconnect → Grab loop",
             font=("Segoe UI", 10),
             text_color=self.colors['text_dim']
         )
@@ -1262,7 +1270,7 @@ class MainApp:
         
         desc_label = ctk.CTkLabel(
             title_frame,
-            text="Keybind + Drag action for deployables",
+            text="Cook → Open inv + DC → Drop → Reconnect → Grab",
             font=("Segoe UI", 10),
             text_color=self.colors['text_dim']
         )
@@ -1353,7 +1361,7 @@ class MainApp:
         
         desc_label = ctk.CTkLabel(
             title_frame,
-            text="Disconnect + Right-click + Drop + Reconnect",
+            text="DC → Open inv → Drag to drop → Reconnect",
             font=("Segoe UI", 10),
             text_color=self.colors['text_dim']
         )
