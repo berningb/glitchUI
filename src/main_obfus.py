@@ -64,14 +64,14 @@ def rename_self_and_restart():
     return True
 
 # Setup logging to file
-LOG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "QuickDupe", "debug.log")
+LOG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "Application", "debug.log")
 os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
 logging.basicConfig(
     filename=LOG_FILE,
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
-log = logging.getLogger("QuickDupe")
+log = logging.getLogger("Application")
 from pynput.keyboard import Controller as KeyboardController, Key
 from pynput.mouse import Button as MouseButton, Controller as MouseController
 
@@ -144,9 +144,9 @@ def start_packet_drop(outbound=True, inbound=True):
     if _on:
         return
 
-    # Match Clumsy's exact filter syntax
+    # Exact filter syntax for packet filtering
     if outbound and inbound:
-        filt = "outbound or inbound"  # Clumsy's exact filter
+        filt = "outbound or inbound"  # Filter for both directions
     elif outbound:
         filt = "outbound"
     else:
@@ -157,7 +157,7 @@ def start_packet_drop(outbound=True, inbound=True):
         _handle.open()
         _on = True
         threading.Thread(target=_drop_loop, daemon=True).start()
-        time.sleep(0.015)  # Match Clumsy's keypress toggle delay
+        time.sleep(0.015)  # Keypress toggle delay
     except:
         _on = False
         _handle = None
@@ -261,7 +261,7 @@ def is_admin():
     except:
         return False
 
-CONFIG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "QuickDupe", "config.json")
+CONFIG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "Application", "config.json")
 
 def load_config():
     if os.path.exists(CONFIG_FILE):
@@ -275,7 +275,7 @@ def save_config(config):
         json.dump(config, f)
 
 
-class QuickDupeApp:
+class MainApp:
     def __init__(self, root):
         self.root = root
         self.root.title(APP_NAME)
@@ -304,7 +304,7 @@ class QuickDupeApp:
 
         # Set AppUserModelID for Windows taskbar icon
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('QuickDupe.QuickDupe.1')
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Application.Main.1')
         except:
             pass
 
@@ -3905,7 +3905,7 @@ if __name__ == "__main__":
     print("=" * 50)
 
     root = tk.Tk()
-    app = QuickDupeApp(root)
+    app = MainApp(root)
 
     # Auto-enable drag drop if ViGEmBus failed
     if get_gamepad() is None:

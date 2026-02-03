@@ -10,8 +10,12 @@ import string
 import os
 import sys
 
-SOURCE_FILE = "quickdupe.py"
-SPEC_FILE = "QuickDupe.spec"
+# Get paths relative to this build script
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+
+SOURCE_FILE = os.path.join(PROJECT_ROOT, "src", "main.py")
+SPEC_FILE = os.path.join(SCRIPT_DIR, "Main.spec")
 PLACEHOLDER = "__BUILD_ID_PLACEHOLDER__"
 
 def generate_signature():

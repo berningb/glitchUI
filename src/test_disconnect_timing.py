@@ -1,5 +1,5 @@
 """
-Test script to measure Clumsy's disconnect/reconnect timing in detail.
+Test script to measure disconnect/reconnect timing in detail.
 Press SPACE to trigger a full cycle: bracket press -> disconnect -> bracket press -> reconnect
 """
 import socket
@@ -158,9 +158,9 @@ def run_test():
     print("\nPress SPACE to run another test, ESC to quit")
 
 print("=" * 60)
-print("CLUMSY DETAILED TIMING TEST")
+print("DETAILED TIMING TEST")
 print("=" * 60)
-print("Make sure Clumsy is running with [ as toggle hotkey")
+print("Make sure the application is running with [ as toggle hotkey")
 print("Press SPACE to run a full disconnect/reconnect test")
 print("Press ESC to quit")
 print("=" * 60)

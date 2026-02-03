@@ -96,14 +96,14 @@ def rename_self_and_restart():
     return True
 
 # Setup logging to file
-LOG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "QuickDupe", "debug.log")
+LOG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "Application", "debug.log")
 os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
 logging.basicConfig(
     filename=LOG_FILE,
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
-log = logging.getLogger("QuickDupe")
+log = logging.getLogger("Application")
 from pynput.keyboard import Controller as KeyboardController, Key
 from pynput.mouse import Button as MouseButton, Controller as MouseController
 
@@ -127,9 +127,9 @@ def start_packet_drop(outbound=True, inbound=True):
         import pydivert
         _pydivert = pydivert
 
-    # Match Clumsy's exact filter syntax
+    # Exact filter syntax for packet filtering
     if outbound and inbound:
-        filt = "outbound or inbound"  # Clumsy's exact filter
+        filt = "outbound or inbound"  # Filter for both directions
     elif outbound:
         filt = "outbound"
     else:
@@ -140,7 +140,7 @@ def start_packet_drop(outbound=True, inbound=True):
         _handle.open()
         _on = True
         threading.Thread(target=_drop_loop, daemon=True).start()
-        time.sleep(0.015)  # Match Clumsy's keypress toggle delay
+        time.sleep(0.015)  # Keypress toggle delay
     except:
         _on = False
         _handle = None
@@ -249,7 +249,7 @@ def is_admin():
     except:
         return False
 
-CONFIG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "QuickDupe", "config.json")
+CONFIG_FILE = os.path.join(os.environ.get('APPDATA', '.'), "Application", "config.json")
 
 def load_config():
     if os.path.exists(CONFIG_FILE):
@@ -262,7 +262,7 @@ def save_config(config):
     with open(CONFIG_FILE, "w") as f:
         json.dump(config, f)
 
-class QuickDupeApp:
+class MainApp:
     def __init__(self, root):
         self.root = root
         self.root.title(APP_NAME)
@@ -295,7 +295,7 @@ class QuickDupeApp:
 
         # Set AppUserModelID for Windows taskbar icon
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('QuickDupe.QuickDupe.1')
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Application.Main.1')
         except:
             pass
 
@@ -863,11 +863,11 @@ class QuickDupeApp:
 
         # Create Notebook (tabbed interface)
         self.notebook = ttk.Notebook(frame)
-        self.notebook.pack(fill='both', expand=True, padx=5, pady=5)
+        self.notebook.pack(fill='both', expand=True)
 
         # Create tab frames
-        self.config_tab = ttk.Frame(self.notebook)
-        self.appearance_tab = ttk.Frame(self.notebook)
+        self.config_tab = ttk.Frame(self.notebook, padding=0)
+        self.appearance_tab = ttk.Frame(self.notebook, padding=0)
 
         self.notebook.add(self.config_tab, text="Config")
         self.notebook.add(self.appearance_tab, text="Appearance")
@@ -900,427 +900,89 @@ class QuickDupeApp:
         resize_grip.bind('<B1-Motion>', do_resize)
 
     def _build_config_tab(self):
-        """Build the Config tab with simplified dupe controls"""
+        """Build the Config tab with keybind controls only"""
         frame = self.config_tab
 
-        # ===== QUICK DISCONNECT SECTION =====
-        ttk.Label(frame, text="── Quick Disconnect ──", style='Header.TLabel').pack(pady=(10, 5))
+        # ===== OPTIONS SECTION =====
+        ttk.Label(frame, text="── Options ──", style='Header.TLabel').pack(pady=(10, 5))
 
-        # DC Both (In+Out) row
+        # Quick DC row
         dc_both_frame = ttk.Frame(frame)
-        dc_both_frame.pack(fill='x', padx=10, pady=2)
-        self.dc_both_btn = tk.Button(dc_both_frame, text="DC BOTH", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                     activebackground=self.colors['highlight'], activeforeground='white', bd=0,
-                                     command=self.toggle_dc_both)
-        self.dc_both_btn.pack(side='left')
-        ttk.Label(dc_both_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
+        dc_both_frame.pack(fill='x', padx=10, pady=5)
+        dc_both_info = ttk.Label(dc_both_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
+        dc_both_info.pack(side='left', padx=(0, 5))
+        self._add_tooltip(dc_both_info, "Disconnects both incoming and outgoing packets.\nUse this for most duplication methods.")
+        ttk.Label(dc_both_frame, text="Quick DC", width=12, anchor='w').pack(side='left', padx=(0, 10))
         self.dc_both_hotkey_var = tk.StringVar(value=self.config.get("dc_both_hotkey", ""))
-        self.dc_both_hotkey_entry = tk.Entry(dc_both_frame, textvariable=self.dc_both_hotkey_var, width=10, state="readonly",
+        self.dc_both_hotkey_entry = tk.Entry(dc_both_frame, textvariable=self.dc_both_hotkey_var, width=15, state="readonly",
                                             bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.dc_both_hotkey_entry.pack(side='left', padx=5)
-        self.dc_both_record_btn = ttk.Button(dc_both_frame, text="Set", width=4, command=self.start_recording_dc_both)
+        self.dc_both_record_btn = ttk.Button(dc_both_frame, text="Set", width=6, command=self.start_recording_dc_both)
         self.dc_both_record_btn.pack(side='left')
 
-        # DC Outbound Only row
-        dc_out_frame = ttk.Frame(frame)
-        dc_out_frame.pack(fill='x', padx=10, pady=2)
-        self.dc_outbound_btn = tk.Button(dc_out_frame, text="DC OUTBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                         activebackground=self.colors['highlight'], activeforeground='white', bd=0,
-                                         command=self.toggle_dc_outbound)
-        self.dc_outbound_btn.pack(side='left')
-        ttk.Label(dc_out_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
-        self.dc_outbound_hotkey_var = tk.StringVar(value=self.config.get("dc_outbound_hotkey", ""))
-        self.dc_outbound_hotkey_entry = tk.Entry(dc_out_frame, textvariable=self.dc_outbound_hotkey_var, width=10, state="readonly",
-                                                bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.dc_outbound_hotkey_entry.pack(side='left', padx=5)
-        self.dc_outbound_record_btn = ttk.Button(dc_out_frame, text="Set", width=4, command=self.start_recording_dc_outbound)
-        self.dc_outbound_record_btn.pack(side='left')
-
-        # DC Inbound Only row
-        dc_in_frame = ttk.Frame(frame)
-        dc_in_frame.pack(fill='x', padx=10, pady=2)
-        self.dc_inbound_btn = tk.Button(dc_in_frame, text="DC INBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                        activebackground=self.colors['highlight'], activeforeground='white', bd=0,
-                                        command=self.toggle_dc_inbound)
-        self.dc_inbound_btn.pack(side='left')
-        ttk.Label(dc_in_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
-        self.dc_inbound_hotkey_var = tk.StringVar(value=self.config.get("dc_inbound_hotkey", ""))
-        self.dc_inbound_hotkey_entry = tk.Entry(dc_in_frame, textvariable=self.dc_inbound_hotkey_var, width=10, state="readonly",
-                                               bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.dc_inbound_hotkey_entry.pack(side='left', padx=5)
-        self.dc_inbound_record_btn = ttk.Button(dc_in_frame, text="Set", width=4, command=self.start_recording_dc_inbound)
-        self.dc_inbound_record_btn.pack(side='left')
-
-        # Tamper button (corrupts packets instead of dropping)
-        tamper_frame = ttk.Frame(frame)
-        tamper_frame.pack(fill='x', padx=10, pady=2)
-        self.tamper_btn = tk.Button(tamper_frame, text="TAMPER", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                    activebackground=self.colors['warning'], activeforeground='white', bd=0,
-                                    command=self.toggle_tamper)
-        self.tamper_btn.pack(side='left')
-        ttk.Label(tamper_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
-        self.tamper_hotkey_var = tk.StringVar(value=self.config.get("tamper_hotkey", ""))
-        self.tamper_hotkey_entry = tk.Entry(tamper_frame, textvariable=self.tamper_hotkey_var, width=10, state="readonly",
-                                           bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.tamper_hotkey_entry.pack(side='left', padx=5)
-        self.tamper_record_btn = ttk.Button(tamper_frame, text="Set", width=4, command=self.start_recording_tamper)
-        self.tamper_record_btn.pack(side='left')
-        tamper_info = ttk.Label(tamper_frame, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        tamper_info.pack(side='left')
-        self._add_tooltip(tamper_info, "Corrupts packets instead of dropping them.\nCan cause weird behavior instead of full DC.")
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== TRIGGERNADE SECTION =====
-        trig_header = ttk.Frame(frame)
-        trig_header.pack(pady=(5, 5))
-        ttk.Label(trig_header, text="── Wolfpack/Triggernade Dupe ──", style='Header.TLabel').pack(side='left')
-        trig_info = ttk.Label(trig_header, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        trig_info.pack(side='left')
+        # Triggernade row
+        trig_frame = ttk.Frame(frame)
+        trig_frame.pack(fill='x', padx=10, pady=5)
+        trig_info = ttk.Label(trig_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
+        trig_info.pack(side='left', padx=(0, 5))
         self._add_tooltip(trig_info, "Record drag path from item slot to ground.\n\nMake sure inventory is full of items you're NOT duping (e.g. stacks of 1 ammo).\nFill safe pockets as well.\n\nQuick use slots must be empty EXCEPT item you're duping in first slot.\nEven utility slots must be empty.\n\nThen press Q to bring out wolfpack/triggernade/leaper pulse unit/other grenade and hit hotkey.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.\n\nTRIGGERNADES: Start with stack of 3 in first quick use slot - if it fails 2x it keeps going.\nTriggernades are unique: when picked up they return to the same stack.")
-
-        # Triggernade Hotkey row
-        trig_hk = ttk.Frame(frame)
-        trig_hk.pack(fill='x', padx=10, pady=5)
-        ttk.Label(trig_hk, text="Hotkey:").pack(side='left')
+        ttk.Label(trig_frame, text="Throwable", width=12, anchor='w').pack(side='left', padx=(0, 10))
         self.triggernade_hotkey_var = tk.StringVar(value=self.config.get("triggernade_hotkey", ""))
-        self.triggernade_hotkey_entry = tk.Entry(trig_hk, textvariable=self.triggernade_hotkey_var, width=15, state="readonly",
+        self.triggernade_hotkey_entry = tk.Entry(trig_frame, textvariable=self.triggernade_hotkey_var, width=15, state="readonly",
                                                bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.triggernade_hotkey_entry.pack(side='left', padx=5)
-        self.triggernade_record_btn = ttk.Button(trig_hk, text="Set", width=6, command=self.start_recording_triggernade)
-        self.triggernade_record_btn.pack(side='left', padx=5)
+        self.triggernade_record_btn = ttk.Button(trig_frame, text="Set", width=6, command=self.start_recording_triggernade)
+        self.triggernade_record_btn.pack(side='left')
 
-        # Triggernade drag record (works for both Xbox X and drag drop)
-        trig_drag_frame = ttk.Frame(frame)
-        trig_drag_frame.pack(fill='x', padx=10, pady=2)
-        self.trig_drag_btn = ttk.Button(trig_drag_frame, text="Record", width=12, command=self.start_trig_drag_recording)
-        self.trig_drag_btn.pack(side='left')
-        self.trig_drag_var = tk.StringVar()
-        # Load triggernade positions (slot + drop to ground)
-        trig_slot = self.config.get("trig_slot_pos", None)
-        trig_drop = self.config.get("trig_drop_pos", None)
-        self.trig_slot_pos = tuple(trig_slot) if trig_slot else None
-        self.trig_drop_pos = tuple(trig_drop) if trig_drop else None
-        # Legacy drag positions (kept for compatibility)
-        trig_drag_s = self.config.get("trig_drag_start", None)
-        trig_drag_e = self.config.get("trig_drag_end", None)
-        self.trig_drag_start = tuple(trig_drag_s) if trig_drag_s else None
-        self.trig_drag_end = tuple(trig_drag_e) if trig_drag_e else None
-        if trig_slot and trig_drop:
-            self.trig_drag_var.set(f"Slot:{list(trig_slot)} Drop:{list(trig_drop)}")
-        else:
-            self.trig_drag_var.set("Not recorded - click Record first")
-        ttk.Label(trig_drag_frame, textvariable=self.trig_drag_var, font=("Consolas", 8)).pack(side='left', padx=5)
-
-        # Auto-repeat checkbox
-        self.triggernade_repeat_var = tk.BooleanVar(value=self.config.get("triggernade_repeat", False))
-        ttk.Checkbutton(frame, text="Auto (loop until pressed again)", variable=self.triggernade_repeat_var, command=self.save_settings).pack(anchor='w', padx=10, pady=5)
-
-        # Initialize hidden timing variables with defaults (no UI elements)
-        self.trig_m1_hold_var = tk.IntVar(value=int(self.config.get("trig_m1_hold", 65)))
-        self.trig_m2_hold_var = tk.IntVar(value=int(self.config.get("trig_m2_hold", 51)))
-        self.trig_drag_speed_var = tk.IntVar(value=int(self.config.get("trig_drag_speed", 8)))
-        self.trig_dc_delay_var = tk.IntVar(value=int(self.config.get("trig_dc_delay", 10)))
-        self.trig_dc_throws_var = tk.IntVar(value=int(self.config.get("trig_dc_throws", 10)))
-        self.trig_throw_delay_var = tk.IntVar(value=int(self.config.get("trig_throw_delay", 100)))
-        self.trig_reconnect_after_var = tk.IntVar(value=int(self.config.get("trig_reconnect_after", 1)))
-        self.wait_before_espam_var = tk.IntVar(value=int(self.config.get("wait_before_espam", 0)))
-        self.espam_duration_var = tk.IntVar(value=int(self.config.get("espam_duration", 250)))
-        self.trig_m1_before_interweave_var = tk.IntVar(value=int(self.config.get("trig_m1_before_interweave", 1)))
-        self.wait_before_cycle_var = tk.IntVar(value=int(self.config.get("wait_before_cycle", 100)))
-        self.wolfpack_m1_hold_var = tk.IntVar(value=int(self.config.get("wolfpack_m1_hold", 20)))
-        self.wolfpack_m1_gap_var = tk.IntVar(value=int(self.config.get("wolfpack_m1_gap", 20)))
-        self.wolfpack_dc_hold_var = tk.IntVar(value=int(self.config.get("wolfpack_dc_hold", 20)))
-        self.wolfpack_dc_gap_var = tk.IntVar(value=int(self.config.get("wolfpack_dc_gap", 600)))
-        self.triggernade_q_spam_var = tk.BooleanVar(value=self.config.get("triggernade_q_spam", False))
-        self.triggernade_status_var = tk.StringVar(value="Ready")
-        self.triggernade_status_label = ttk.Label(frame, textvariable=self.triggernade_status_var, style='Dim.TLabel')
-        self.triggernade_status_label.pack(pady=5)
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== MINE DUPE SECTION =====
-        mine_header = ttk.Frame(frame)
-        mine_header.pack(pady=(5, 5))
-        ttk.Label(mine_header, text="── Mine Dupe ──", style='Header.TLabel').pack(side='left')
-        mine_info = ttk.Label(mine_header, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        mine_info.pack(side='left')
+        # Mine row
+        mine_frame = ttk.Frame(frame)
+        mine_frame.pack(fill='x', padx=10, pady=5)
+        mine_info = ttk.Label(mine_frame, text="(?)", foreground=self.colors['text_dim'], cursor='hand2')
+        mine_info.pack(side='left', padx=(0, 5))
         self._add_tooltip(mine_info, "Record drag path from mine slot to ground.\nIf using SURVIVOR AUGMENT: record drag from UTILITY SLOT or it won't work.\n\nCOOK TIME: The use circle should be ALMOST full when inventory opens.\n- If mine deploys before/while opening inventory: reduce cook time\n- Make small adjustments until circle is mostly full on open\n\nDELAY BEFORE DC: Make very light adjustments if still not working.\n\nRECONNECT TO CLICK: If mine drops from inventory but duplicate doesn't place,\nadjust this timing in small increments either direction. Watch for consistency.\n\nTIP: Get it working SINGLE USE first. For auto-repeat, item must roll under your feet\nto be grabbed for looping. Drop piles of 1 of item you're duping around feet as backup copies to grab.")
-
-        # Mine Hotkey row
-        mine_hk = ttk.Frame(frame)
-        mine_hk.pack(fill='x', padx=10, pady=5)
-        ttk.Label(mine_hk, text="Hotkey:").pack(side='left')
+        ttk.Label(mine_frame, text="Deployable", width=12, anchor='w').pack(side='left', padx=(0, 10))
         self.mine_hotkey_var = tk.StringVar(value=self.config.get("mine_hotkey", ""))
-        self.mine_hotkey_entry = tk.Entry(mine_hk, textvariable=self.mine_hotkey_var, width=15, state="readonly",
+        self.mine_hotkey_entry = tk.Entry(mine_frame, textvariable=self.mine_hotkey_var, width=15, state="readonly",
                                          bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.mine_hotkey_entry.pack(side='left', padx=5)
-        self.mine_record_btn = ttk.Button(mine_hk, text="Set", width=6, command=self.start_recording_mine)
-        self.mine_record_btn.pack(side='left', padx=5)
+        self.mine_record_btn = ttk.Button(mine_frame, text="Set", width=6, command=self.start_recording_mine)
+        self.mine_record_btn.pack(side='left')
 
-        # Auto-repeat checkbox
-        self.mine_repeat_var = tk.BooleanVar(value=self.config.get("mine_repeat", False))
-        ttk.Checkbutton(frame, text="Auto-repeat", variable=self.mine_repeat_var, command=self.save_settings).pack(anchor='w', padx=10, pady=2)
-
-        # Mine drag record
-        mine_drag_frame = ttk.Frame(frame)
-        mine_drag_frame.pack(fill='x', padx=10, pady=5)
-        self.mine_drag_btn = ttk.Button(mine_drag_frame, text="Record Path", width=12, command=self.start_mine_drag_recording)
-        self.mine_drag_btn.pack(side='left')
-        self.mine_drag_var = tk.StringVar()
-        mine_slot = self.config.get("mine_slot_pos", [3032, 1236])
-        mine_drop = self.config.get("mine_drop_pos", [3171, 1593])
-        self.mine_slot_pos = tuple(mine_slot)
-        self.mine_drop_pos = tuple(mine_drop)
-        self.mine_drag_start = tuple(self.config.get("mine_drag_start", [3032, 1236]))
-        self.mine_drag_end = tuple(self.config.get("mine_drag_end", [3171, 1593]))
-        self.mine_drag_var.set(f"Recorded")
-        ttk.Label(mine_drag_frame, textvariable=self.mine_drag_var).pack(side='left', padx=10)
-
-        # Initialize hidden timing variables with defaults (no UI elements)
-        self.mine_cook_var = tk.IntVar(value=int(self.config.get("mine_cook", 236)))
-        self.mine_dc_delay_var = tk.IntVar(value=int(self.config.get("mine_dc_delay", 99)))
-        self.mine_drag_speed_var = tk.IntVar(value=int(self.config.get("mine_drag_speed", 8)))
-        self.mine_pre_close_var = tk.IntVar(value=int(self.config.get("mine_pre_close", 100)))
-        self.mine_tab_hold_var = tk.IntVar(value=int(self.config.get("mine_tab_hold", 80)))
-        self.mine_close_reconnect_var = tk.IntVar(value=int(self.config.get("mine_close_reconnect", 409)))
-        self.mine_click_delay_var = tk.IntVar(value=int(self.config.get("mine_click_delay", 7)))
-        self.mine_pickup_hold_var = tk.IntVar(value=int(self.config.get("mine_pickup_hold", 1336)))
-        self.mine_e_delay_var = tk.IntVar(value=int(self.config.get("mine_e_delay", 868)))
-        self.mine_loop_delay_var = tk.IntVar(value=int(self.config.get("mine_loop_delay", 550)))
-        self.mine_reselect_var = tk.BooleanVar(value=self.config.get("mine_reselect", True))
-        default_q_recording = [
-            [1920, 1080], [1920, 1064], [1920, 1046], [1920, 1020], [1920, 982],
-            [1920, 949], [1922, 914], [1925, 884], [1928, 852], [1922, 1058],
-            [1926, 1035], [1927, 1012], [1930, 993], [1922, 1065], [1924, 1049]
-        ]
-        self.mine_q_mode_var = tk.StringVar(value=self.config.get("mine_q_mode", "radial"))
-        self.mine_q_direction_var = tk.StringVar(value=self.config.get("mine_q_direction", "S"))
-        self.mine_nudge_var = tk.BooleanVar(value=self.config.get("mine_nudge", True))
-        self.mine_nudge_px_var = tk.IntVar(value=self.config.get("mine_nudge_px", 50))
-        self.mine_status_var = tk.StringVar(value="Ready")
-        self.mine_status_label = ttk.Label(frame, textvariable=self.mine_status_var, style='Dim.TLabel')
-        self.mine_status_label.pack(pady=5)
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== APPEARANCE SETTINGS =====
-        ttk.Label(frame, text="── Appearance ──", style='Header.TLabel').pack(pady=(5, 5))
-
-        # Color pickers in a row
-        colors_frame = ttk.Frame(frame)
-        colors_frame.pack(fill='x', padx=10, pady=5)
-
-        # Background color
-        ttk.Label(colors_frame, text="BG:").pack(side='left')
-        self.bg_color_var = tk.StringVar(value=self.config.get("bg_color", "#1e1e1e"))
-        self.bg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.bg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_bg_color)
-        self.bg_color_btn.pack(side='left', padx=(2, 10))
-
-        # Text color
-        ttk.Label(colors_frame, text="Text:").pack(side='left')
-        self.fg_color_var = tk.StringVar(value=self.config.get("fg_color", "#e0e0e0"))
-        self.fg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.fg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_fg_color)
-        self.fg_color_btn.pack(side='left', padx=(2, 10))
-
-        # Accent color
-        ttk.Label(colors_frame, text="Accent:").pack(side='left')
-        self.accent_color_var = tk.StringVar(value=self.config.get("accent_color", "#e94560"))
-        self.accent_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                          bg=self.accent_color_var.get(), relief='solid', bd=1,
-                                          cursor='hand2', command=self._pick_accent_color)
-        self.accent_color_btn.pack(side='left', padx=2)
-
-        # Transparency slider
-        trans_frame = ttk.Frame(frame)
-        trans_frame.pack(fill='x', padx=10, pady=2)
-        ttk.Label(trans_frame, text="Transparency:").pack(side='left')
-        loaded_trans = self.config.get("transparency", 100)
-        self.transparency_var = tk.IntVar(value=loaded_trans)
-        trans_slider = ttk.Scale(trans_frame, from_=50, to=100, variable=self.transparency_var,
-                                orient='horizontal', length=100, command=self._on_transparency_change)
-        trans_slider.pack(side='left', padx=5)
-        self.trans_label = ttk.Label(trans_frame, text=f"{loaded_trans}%")
-        self.trans_label.pack(side='left')
-
-        # Apply initial transparency
-        self._apply_transparency()
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== GLOBAL EXPORT/IMPORT =====
-        ttk.Label(frame, text="── All Settings ──", style='Header.TLabel').pack(pady=(5, 5))
-        global_btn_frame = ttk.Frame(frame)
-        global_btn_frame.pack(pady=5)
-        ttk.Button(global_btn_frame, text="Export All", width=10, command=self.export_all_settings).pack(side='left', padx=2)
-        ttk.Button(global_btn_frame, text="Import All", width=10, command=self.import_all_settings).pack(side='left', padx=2)
-
-        # ===== RESET ALL =====
-        ttk.Button(frame, text="Reset ALL Settings", command=self.reset_all_settings).pack(pady=5)
-
-        # ===== STOP ALL HOTKEY =====
-        stop_frame = ttk.Frame(frame)
-        stop_frame.pack(fill='x', padx=10, pady=(15, 5))
-        ttk.Label(stop_frame, text="Stop All:").pack(side='left')
-        self.stop_hotkey_var = tk.StringVar(value=self.config.get("stop_hotkey", "esc"))
-        self.stop_hotkey_entry = tk.Entry(stop_frame, textvariable=self.stop_hotkey_var, width=15, state="readonly",
-                                          bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.stop_hotkey_entry.pack(side='left', padx=5)
-        self.stop_record_btn = ttk.Button(stop_frame, text="Set", width=6, command=self.start_recording_stop)
-        self.stop_record_btn.pack(side='left', padx=5)
-
-    def _build_appearance_tab(self):
-        """Build the Appearance tab with visual settings"""
-        frame = self.appearance_tab
-
-        # ===== WINDOW OPTIONS =====
-        ttk.Label(frame, text="── Window Options ──", style='Header.TLabel').pack(pady=(10, 5))
-
-        # Stay on top checkbox
-        self.stay_on_top_var = tk.BooleanVar(value=self.config.get("stay_on_top", False))
-        ttk.Checkbutton(frame, text="Stay on top", variable=self.stay_on_top_var, command=self.toggle_stay_on_top).pack(anchor='w', padx=10, pady=5)
-
-        # Show overlay checkbox
-        self.show_overlay_var = tk.BooleanVar(value=self.config.get("show_overlay", True))
-        ttk.Checkbutton(frame, text="Show on-screen text", variable=self.show_overlay_var, command=self.save_settings).pack(anchor='w', padx=10, pady=5)
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== APPEARANCE SETTINGS =====
-        ttk.Label(frame, text="── Appearance ──", style='Header.TLabel').pack(pady=(5, 5))
-
-        # Color pickers in a row
-        colors_frame = ttk.Frame(frame)
-        colors_frame.pack(fill='x', padx=10, pady=5)
-
-        # Background color
-        ttk.Label(colors_frame, text="BG:").pack(side='left')
-        self.bg_color_var = tk.StringVar(value=self.config.get("bg_color", "#1e1e1e"))
-        self.bg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.bg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_bg_color)
-        self.bg_color_btn.pack(side='left', padx=(2, 10))
-
-        # Text color
-        ttk.Label(colors_frame, text="Text:").pack(side='left')
-        self.fg_color_var = tk.StringVar(value=self.config.get("fg_color", "#e0e0e0"))
-        self.fg_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                      bg=self.fg_color_var.get(), relief='solid', bd=1,
-                                      cursor='hand2', command=self._pick_fg_color)
-        self.fg_color_btn.pack(side='left', padx=(2, 10))
-
-        # Accent color
-        ttk.Label(colors_frame, text="Accent:").pack(side='left')
-        self.accent_color_var = tk.StringVar(value=self.config.get("accent_color", "#e94560"))
-        self.accent_color_btn = tk.Button(colors_frame, text="", width=3, height=1,
-                                          bg=self.accent_color_var.get(), relief='solid', bd=1,
-                                          cursor='hand2', command=self._pick_accent_color)
-        self.accent_color_btn.pack(side='left', padx=2)
-
-        # Transparency slider
-        trans_frame = ttk.Frame(frame)
-        trans_frame.pack(fill='x', padx=10, pady=2)
-        ttk.Label(trans_frame, text="Transparency:").pack(side='left')
-        loaded_trans = self.config.get("transparency", 100)
-        self.transparency_var = tk.IntVar(value=loaded_trans)
-        trans_slider = ttk.Scale(trans_frame, from_=50, to=100, variable=self.transparency_var,
-                                orient='horizontal', length=100, command=self._on_transparency_change)
-        trans_slider.pack(side='left', padx=5)
-        self.trans_label = ttk.Label(trans_frame, text=f"{loaded_trans}%")
-        self.trans_label.pack(side='left')
-
-        # Apply initial transparency
-        self._apply_transparency()
-
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== GLOBAL EXPORT/IMPORT =====
-        ttk.Label(frame, text="── All Settings ──", style='Header.TLabel').pack(pady=(5, 5))
-        global_btn_frame = ttk.Frame(frame)
-        global_btn_frame.pack(pady=5)
-        ttk.Button(global_btn_frame, text="Export All", width=10, command=self.export_all_settings).pack(side='left', padx=2)
-        ttk.Button(global_btn_frame, text="Import All", width=10, command=self.import_all_settings).pack(side='left', padx=2)
-
-        # ===== RESET ALL =====
-        ttk.Button(frame, text="Reset ALL Settings", command=self.reset_all_settings).pack(pady=5)
-
-
-    def create_slider(self, parent, label, config_key, default, min_val, max_val, unit, bold=False, tooltip=None):
-        self.dc_outbound_btn = tk.Button(dc_out_frame, text="DC OUTBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                         activebackground=self.colors['highlight'], activeforeground='white', bd=0,
-                                         command=self.toggle_dc_outbound)
-        self.dc_outbound_btn.pack(side='left')
-        ttk.Label(dc_out_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
+        # Initialize hidden timing variables and other variables that are still needed by the backend
+        # DC Both button (hidden from UI but needed for backend)
+        self.dc_both_btn = tk.Button(frame, text="DC BOTH", width=12, bg=self.colors['bg_light'], fg=self.colors['text'])
+        self.dc_both_btn.pack_forget()
+        
+        # DC Outbound (hidden from UI but needed for backend)
         self.dc_outbound_hotkey_var = tk.StringVar(value=self.config.get("dc_outbound_hotkey", ""))
-        self.dc_outbound_hotkey_entry = tk.Entry(dc_out_frame, textvariable=self.dc_outbound_hotkey_var, width=10, state="readonly",
-                                                bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.dc_outbound_hotkey_entry.pack(side='left', padx=5)
-        self.dc_outbound_record_btn = ttk.Button(dc_out_frame, text="Set", width=4, command=self.start_recording_dc_outbound)
-        self.dc_outbound_record_btn.pack(side='left')
-
-        # DC Inbound Only row
-        dc_in_frame = ttk.Frame(frame)
-        dc_in_frame.pack(fill='x', padx=10, pady=2)
-        self.dc_inbound_btn = tk.Button(dc_in_frame, text="DC INBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                        activebackground=self.colors['highlight'], activeforeground='white', bd=0,
-                                        command=self.toggle_dc_inbound)
-        self.dc_inbound_btn.pack(side='left')
-        ttk.Label(dc_in_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
+        self.dc_outbound_hotkey_entry = tk.Entry(frame)
+        self.dc_outbound_hotkey_entry.pack_forget()
+        self.dc_outbound_btn = tk.Button(frame, text="DC OUTBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'])
+        self.dc_outbound_btn.pack_forget()
+        self.dc_outbound_record_btn = ttk.Button(frame, text="Set", width=4)
+        self.dc_outbound_record_btn.pack_forget()
+        
+        # DC Inbound (hidden from UI but needed for backend)
         self.dc_inbound_hotkey_var = tk.StringVar(value=self.config.get("dc_inbound_hotkey", ""))
-        self.dc_inbound_hotkey_entry = tk.Entry(dc_in_frame, textvariable=self.dc_inbound_hotkey_var, width=10, state="readonly",
-                                               bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.dc_inbound_hotkey_entry.pack(side='left', padx=5)
-        self.dc_inbound_record_btn = ttk.Button(dc_in_frame, text="Set", width=4, command=self.start_recording_dc_inbound)
-        self.dc_inbound_record_btn.pack(side='left')
-
-        # Tamper button
-        tamper_frame = ttk.Frame(frame)
-        tamper_frame.pack(fill='x', padx=10, pady=2)
-        self.tamper_btn = tk.Button(tamper_frame, text="TAMPER", width=12, bg=self.colors['bg_light'], fg=self.colors['text'],
-                                    activebackground=self.colors['warning'], activeforeground='white', bd=0,
-                                    command=self.toggle_tamper)
-        self.tamper_btn.pack(side='left')
-        ttk.Label(tamper_frame, text="Hotkey:").pack(side='left', padx=(10, 0))
+        self.dc_inbound_hotkey_entry = tk.Entry(frame)
+        self.dc_inbound_hotkey_entry.pack_forget()
+        self.dc_inbound_btn = tk.Button(frame, text="DC INBOUND", width=12, bg=self.colors['bg_light'], fg=self.colors['text'])
+        self.dc_inbound_btn.pack_forget()
+        self.dc_inbound_record_btn = ttk.Button(frame, text="Set", width=4)
+        self.dc_inbound_record_btn.pack_forget()
+        
+        # Tamper (hidden from UI but needed for backend)
         self.tamper_hotkey_var = tk.StringVar(value=self.config.get("tamper_hotkey", ""))
-        self.tamper_hotkey_entry = tk.Entry(tamper_frame, textvariable=self.tamper_hotkey_var, width=10, state="readonly",
-                                           bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.tamper_hotkey_entry.pack(side='left', padx=5)
-        self.tamper_record_btn = ttk.Button(tamper_frame, text="Set", width=4, command=self.start_recording_tamper)
-        self.tamper_record_btn.pack(side='left')
-        tamper_info = ttk.Label(tamper_frame, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        tamper_info.pack(side='left')
-        self._add_tooltip(tamper_info, "Corrupts packets instead of dropping them.\nCan cause weird behavior instead of full DC.")
+        self.tamper_hotkey_entry = tk.Entry(frame)
+        self.tamper_hotkey_entry.pack_forget()
+        self.tamper_btn = tk.Button(frame, text="TAMPER", width=12, bg=self.colors['bg_light'], fg=self.colors['text'])
+        self.tamper_btn.pack_forget()
+        self.tamper_record_btn = ttk.Button(frame, text="Set", width=4)
+        self.tamper_record_btn.pack_forget()
 
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== TRIGGERNADE DUPE (SIMPLIFIED) =====
-        trig_header = ttk.Frame(frame)
-        trig_header.pack(pady=(5, 5))
-        ttk.Label(trig_header, text="── Wolfpack/Triggernade Dupe ──", style='Header.TLabel').pack(side='left')
-        trig_info = ttk.Label(trig_header, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        trig_info.pack(side='left')
-        self._add_tooltip(trig_info, "Simplified inline dupe control.\nAll timing defaults are pre-configured.")
-
-        # Triggernade Hotkey row
-        trig_hk = ttk.Frame(frame)
-        trig_hk.pack(fill='x', padx=10, pady=5)
-        ttk.Label(trig_hk, text="Hotkey:").pack(side='left')
-        self.triggernade_hotkey_var = tk.StringVar(value=self.config.get("triggernade_hotkey", ""))
-        self.triggernade_hotkey_entry = tk.Entry(trig_hk, textvariable=self.triggernade_hotkey_var, width=15, state="readonly",
-                                               bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.triggernade_hotkey_entry.pack(side='left', padx=5)
-        self.triggernade_record_btn = ttk.Button(trig_hk, text="Set", width=6, command=self.start_recording_triggernade)
-        self.triggernade_record_btn.pack(side='left', padx=5)
-
-        # Triggernade drag record
-        trig_drag_frame = ttk.Frame(frame)
-        trig_drag_frame.pack(fill='x', padx=10, pady=2)
-        self.trig_drag_btn = ttk.Button(trig_drag_frame, text="Record Path", width=12, command=self.start_trig_drag_recording)
-        self.trig_drag_btn.pack(side='left')
+        # Triggernade variables (hidden from UI but needed for backend)
+        self.trig_drag_btn = ttk.Button(frame, text="Record", width=12)
+        self.trig_drag_btn.pack_forget()
         self.trig_drag_var = tk.StringVar()
         trig_slot = self.config.get("trig_slot_pos", None)
         trig_drop = self.config.get("trig_drop_pos", None)
@@ -1330,17 +992,7 @@ class QuickDupeApp:
         trig_drag_e = self.config.get("trig_drag_end", None)
         self.trig_drag_start = tuple(trig_drag_s) if trig_drag_s else None
         self.trig_drag_end = tuple(trig_drag_e) if trig_drag_e else None
-        if trig_slot and trig_drop:
-            self.trig_drag_var.set(f"Recorded")
-        else:
-            self.trig_drag_var.set("Not recorded")
-        ttk.Label(trig_drag_frame, textvariable=self.trig_drag_var).pack(side='left', padx=5)
-
-        # Auto-repeat checkbox
         self.triggernade_repeat_var = tk.BooleanVar(value=self.config.get("triggernade_repeat", False))
-        ttk.Checkbutton(frame, text="Auto (loop until pressed again)", variable=self.triggernade_repeat_var, command=self.save_settings).pack(anchor='w', padx=10, pady=5)
-
-        # Initialize hidden timing variables with defaults
         self.trig_m1_hold_var = tk.IntVar(value=int(self.config.get("trig_m1_hold", 65)))
         self.trig_m2_hold_var = tk.IntVar(value=int(self.config.get("trig_m2_hold", 51)))
         self.trig_drag_speed_var = tk.IntVar(value=int(self.config.get("trig_drag_speed", 8)))
@@ -1357,37 +1009,14 @@ class QuickDupeApp:
         self.wolfpack_dc_hold_var = tk.IntVar(value=int(self.config.get("wolfpack_dc_hold", 20)))
         self.wolfpack_dc_gap_var = tk.IntVar(value=int(self.config.get("wolfpack_dc_gap", 600)))
         self.triggernade_q_spam_var = tk.BooleanVar(value=self.config.get("triggernade_q_spam", False))
-
         self.triggernade_status_var = tk.StringVar(value="Ready")
         self.triggernade_status_label = ttk.Label(frame, textvariable=self.triggernade_status_var, style='Dim.TLabel')
-        self.triggernade_status_label.pack(pady=5)
+        self.triggernade_status_label.pack_forget()
 
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== MINE DUPE (SIMPLIFIED) =====
-        mine_header = ttk.Frame(frame)
-        mine_header.pack(pady=(5, 5))
-        ttk.Label(mine_header, text="── Mine Dupe ──", style='Header.TLabel').pack(side='left')
-        mine_info = ttk.Label(mine_header, text=" (?)", foreground=self.colors['text_dim'], cursor='hand2')
-        mine_info.pack(side='left')
-        self._add_tooltip(mine_info, "Simplified inline dupe control.\nAll timing defaults are pre-configured.")
-
-        # Mine Hotkey row
-        mine_hk = ttk.Frame(frame)
-        mine_hk.pack(fill='x', padx=10, pady=5)
-        ttk.Label(mine_hk, text="Hotkey:").pack(side='left')
-        self.mine_hotkey_var = tk.StringVar(value=self.config.get("mine_hotkey", ""))
-        self.mine_hotkey_entry = tk.Entry(mine_hk, textvariable=self.mine_hotkey_var, width=15, state="readonly",
-                                         bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
-        self.mine_hotkey_entry.pack(side='left', padx=5)
-        self.mine_record_btn = ttk.Button(mine_hk, text="Set", width=6, command=self.start_recording_mine)
-        self.mine_record_btn.pack(side='left', padx=5)
-
-        # Mine drag record
-        mine_drag_frame = ttk.Frame(frame)
-        mine_drag_frame.pack(fill='x', padx=10, pady=5)
-        self.mine_drag_btn = ttk.Button(mine_drag_frame, text="Record Path", width=12, command=self.start_mine_drag_recording)
-        self.mine_drag_btn.pack(side='left')
+        # Mine variables (hidden from UI but needed for backend)
+        self.mine_drag_btn = ttk.Button(frame, text="Record Path", width=12)
+        self.mine_drag_btn.pack_forget()
+        self.mine_repeat_var = tk.BooleanVar(value=self.config.get("mine_repeat", False))
         self.mine_drag_var = tk.StringVar()
         mine_slot = self.config.get("mine_slot_pos", [3032, 1236])
         mine_drop = self.config.get("mine_drop_pos", [3171, 1593])
@@ -1395,14 +1024,6 @@ class QuickDupeApp:
         self.mine_drop_pos = tuple(mine_drop)
         self.mine_drag_start = tuple(self.config.get("mine_drag_start", [3032, 1236]))
         self.mine_drag_end = tuple(self.config.get("mine_drag_end", [3171, 1593]))
-        self.mine_drag_var.set(f"Recorded")
-        ttk.Label(mine_drag_frame, textvariable=self.mine_drag_var).pack(side='left', padx=10)
-
-        # Auto-repeat checkbox
-        self.mine_repeat_var = tk.BooleanVar(value=self.config.get("mine_repeat", False))
-        ttk.Checkbutton(frame, text="Auto-repeat", variable=self.mine_repeat_var, command=self.save_settings).pack(anchor='w', padx=10, pady=2)
-
-        # Initialize hidden timing variables with defaults
         self.mine_cook_var = tk.IntVar(value=int(self.config.get("mine_cook", 236)))
         self.mine_dc_delay_var = tk.IntVar(value=int(self.config.get("mine_dc_delay", 99)))
         self.mine_drag_speed_var = tk.IntVar(value=int(self.config.get("mine_drag_speed", 8)))
@@ -1423,23 +1044,21 @@ class QuickDupeApp:
         self.mine_q_direction_var = tk.StringVar(value=self.config.get("mine_q_direction", "S"))
         self.mine_nudge_var = tk.BooleanVar(value=self.config.get("mine_nudge", True))
         self.mine_nudge_px_var = tk.IntVar(value=self.config.get("mine_nudge_px", 50))
-
         self.mine_status_var = tk.StringVar(value="Ready")
         self.mine_status_label = ttk.Label(frame, textvariable=self.mine_status_var, style='Dim.TLabel')
-        self.mine_status_label.pack(pady=5)
+        self.mine_status_label.pack_forget()
 
-        ttk.Separator(frame, orient='horizontal').pack(fill='x', padx=10, pady=10)
-
-        # ===== STOP ALL HOTKEY =====
+        # Stop All row
         stop_frame = ttk.Frame(frame)
-        stop_frame.pack(fill='x', padx=10, pady=(15, 5))
-        ttk.Label(stop_frame, text="Stop All:").pack(side='left')
+        stop_frame.pack(fill='x', padx=10, pady=5)
+        ttk.Label(stop_frame, text="Stop All", width=20, anchor='w').pack(side='left', padx=(20, 10))
         self.stop_hotkey_var = tk.StringVar(value=self.config.get("stop_hotkey", "esc"))
         self.stop_hotkey_entry = tk.Entry(stop_frame, textvariable=self.stop_hotkey_var, width=15, state="readonly",
                                           bd=0, highlightthickness=0, bg=self.colors['bg_light'], fg=self.colors['text'], readonlybackground=self.colors['bg_light'])
         self.stop_hotkey_entry.pack(side='left', padx=5)
         self.stop_record_btn = ttk.Button(stop_frame, text="Set", width=6, command=self.start_recording_stop)
-        self.stop_record_btn.pack(side='left', padx=5)
+        self.stop_record_btn.pack(side='left')
+
 
     def _build_appearance_tab(self):
         """Build the Appearance tab with visual settings"""
@@ -4367,7 +3986,7 @@ if __name__ == "__main__":
         print("=" * 50)
 
         root = tk.Tk()
-        app = QuickDupeApp(root)
+        app = MainApp(root)
 
         # Apply stay-on-top setting from config
         if app.config.get("stay_on_top", False):

@@ -1,11 +1,14 @@
 __pycache__/
 *.pyc
-build/
-dist/
 *.zip
 *.log
 .claude/
 Videos/
 *.c
 nul
+
+# PyInstaller output directories
+dist/
+build/build/
+build/Application/
 
