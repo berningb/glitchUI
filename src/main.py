@@ -374,6 +374,7 @@ class MainApp:
         self.recording_tamper = False
         self.recording_triggernade = False
         self.recording_mine = False
+        self.recording_snap = False
         self.recording_drag = False
         self._recording_previous_value = None  # Store previous value for ESC cancel
         self._drag_recording_cancelled = False  # For ESC cancel of drag recordings
@@ -667,6 +668,10 @@ class MainApp:
             has_hotkey = bool(self.config.get("mine_hotkey", ""))
             has_drag = self.config.get("mine_drag_start") and self.config.get("mine_drag_end")
             return has_hotkey and has_drag
+        elif action_type == 'snaphook':
+            has_hotkey = bool(self.config.get("snap_hotkey", ""))
+            has_drag = self.config.get("snap_drag_start") and self.config.get("snap_drag_end")
+            return has_hotkey and has_drag
         elif action_type == 'stop':
             return True  # Always true since ESC is hard-coded
         return False
@@ -746,6 +751,16 @@ class MainApp:
                 else:
                     self.stop_indicator.delete('all')
                     self.stop_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
+            
+            # Update Snaphook indicator
+            if hasattr(self, 'snap_indicator'):
+                is_recorded = self._is_action_recorded('snaphook')
+                color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+                if hasattr(self.snap_indicator, 'configure'):
+                    self.snap_indicator.configure(text_color=color)
+                else:
+                    self.snap_indicator.delete('all')
+                    self.snap_indicator.create_oval(2, 2, 10, 10, fill=color, outline='', width=0)
         except Exception as e:
             print(f"[ERROR] Failed to update indicators: {e}")
 
@@ -1193,6 +1208,98 @@ class MainApp:
         )
         self.mine_drag_btn.pack(side='left')
 
+        # Snaphook Card
+        card, snap_frame = self._create_action_card(frame, "🪝 Snaphook", "Keybind + Drag action for snaphook", has_action=True)
+        
+        # Left side - indicator and title
+        left_side = ctk.CTkFrame(snap_frame, fg_color="transparent")
+        left_side.pack(side='left', fill='x', expand=True)
+        
+        # Single indicator (shows if BOTH keybind and action are recorded)
+        is_recorded = self._is_action_recorded('snaphook')
+        indicator_color = self.colors['recorded'] if is_recorded else self.colors['not_recorded']
+        
+        indicator_frame = ctk.CTkFrame(left_side, fg_color="transparent", width=14, height=14)
+        indicator_frame.pack(side='left', padx=(0, 10))
+        indicator_frame.pack_propagate(False)
+        
+        self.snap_indicator = ctk.CTkLabel(
+            indicator_frame,
+            text="●",
+            font=("Segoe UI", 16),
+            text_color=indicator_color,
+            width=14,
+            height=14
+        )
+        self.snap_indicator.pack(expand=True)
+        
+        title_frame = ctk.CTkFrame(left_side, fg_color="transparent")
+        title_frame.pack(side='left', fill='x', expand=True)
+        
+        title_label = ctk.CTkLabel(
+            title_frame,
+            text="🪝 Snaphook",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors['text'],
+            anchor='w'
+        )
+        title_label.pack(side='top', anchor='w')
+        
+        desc_label = ctk.CTkLabel(
+            title_frame,
+            text="Keybind + Drag action for snaphook",
+            font=("Segoe UI", 10),
+            text_color=self.colors['text_dim']
+        )
+        desc_label.pack(side='top', anchor='w')
+        
+        # Right side controls
+        controls_frame = ctk.CTkFrame(snap_frame, fg_color="transparent")
+        controls_frame.pack(side='right', padx=(10, 0))
+        
+        # Keybind controls
+        keybind_section = ctk.CTkFrame(controls_frame, fg_color="transparent")
+        keybind_section.pack(side='left', padx=(0, 8))
+        
+        self.snap_hotkey_var = tk.StringVar(value=self.config.get("snap_hotkey", ""))
+        self.snap_hotkey_entry = ctk.CTkEntry(
+            keybind_section,
+            textvariable=self.snap_hotkey_var,
+            width=80,
+            height=32,
+            state="readonly",
+            fg_color=self.colors['bg_light'],
+            text_color=self.colors['text'],
+            border_width=0
+        )
+        self.snap_hotkey_entry.pack(side='left', padx=(0, 5))
+        
+        self.snap_record_btn = ctk.CTkButton(
+            keybind_section,
+            text="Keybind",
+            width=70,
+            height=32,
+            command=self.start_recording_snap,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
+        self.snap_record_btn.pack(side='left')
+        
+        # Action button
+        self.snap_drag_btn = ctk.CTkButton(
+            controls_frame,
+            text="Action",
+            width=70,
+            height=32,
+            command=self.start_recording_snap_drag,
+            fg_color=self.colors['highlight'],
+            hover_color=self.colors['hover'],
+            corner_radius=8
+        )
+        self.snap_drag_btn.pack(side='left')
+
+
         # Initialize hidden timing variables and other variables that are still needed by the backend
         # DC Both button (hidden from UI but needed for backend)
         self.dc_both_btn = tk.Button(frame, text="DC BOTH", width=12, bg=self.colors['bg_light'], fg=self.colors['text'])
@@ -1292,6 +1399,13 @@ class MainApp:
         self.mine_status_var = tk.StringVar(value="Ready")
         self.mine_status_label = ttk.Label(frame, textvariable=self.mine_status_var, style='Dim.TLabel')
         self.mine_status_label.pack_forget()
+
+        # Snaphook variables
+        snap_drag_s = self.config.get("snap_drag_start", None)
+        snap_drag_e = self.config.get("snap_drag_end", None)
+        self.snap_drag_start = tuple(snap_drag_s) if snap_drag_s else None
+        self.snap_drag_end = tuple(snap_drag_e) if snap_drag_e else None
+        self._snap_drag_started = False
 
         # Stop All - HIDDEN (always uses ESC key, hard-coded)
         stop_frame = ttk.Frame(frame)
@@ -1602,6 +1716,71 @@ class MainApp:
     def start_recording_mine_drag(self):
         """Wrapper to start mine drag action recording"""
         self.start_mine_drag_recording()
+    
+    def start_recording_snap(self):
+        """Record keybind for snaphook"""
+        self._recording_previous_value = self.snap_hotkey_var.get()
+        self.recording_snap = True
+        self.recording_mine = False
+        self.recording_triggernade = False
+        self.recording_dc_both = False
+        self.recording_dc_outbound = False
+        self.recording_dc_inbound = False
+        self.recording_tamper = False
+        self.snap_record_btn.configure(text="...")
+        self.snap_hotkey_var.set("Press key...")
+        self.root.bind("<KeyPress>", self.on_key_press)
+        self.root.focus_force()
+    
+    def start_recording_snap_drag(self):
+        """Record drag path for snaphook"""
+        from pynput import mouse
+
+        self.snap_drag_btn.configure(text="Recording...")
+        self.show_overlay("DRAG item to target location", force=True)
+        self._snap_drag_started = False
+
+        # Store listener reference
+        listener_ref = [None]
+
+        def on_click(x, y, button, pressed):
+            if pressed and button == mouse.Button.left:
+                if not self._snap_drag_started:
+                    self.snap_drag_start = (x, y)
+                    self._snap_drag_started = True
+                    print(f"[SNAPHOOK] Drag start: {x}, {y}")
+                    self.root.after(0, lambda: self.show_overlay("Release at target location!", force=True))
+                    return True
+            elif not pressed and button == mouse.Button.left:
+                if self._snap_drag_started:
+                    self.snap_drag_end = (x, y)
+                    print(f"[SNAPHOOK] Drag end: {x}, {y}")
+                    
+                    # Save to config
+                    self.config["snap_drag_start"] = list(self.snap_drag_start)
+                    self.config["snap_drag_end"] = list(self.snap_drag_end)
+                    save_config(self.config)
+                    
+                    self.root.after(0, lambda: self.snap_drag_btn.configure(text="Action"))
+                    self.root.after(0, lambda: self._update_all_indicators())
+                    self.root.after(0, lambda: self.show_overlay("Snaphook drag recorded!", force=True))
+                    return False  # Stop listener
+            return True
+
+        def on_esc():
+            if listener_ref[0]:
+                listener_ref[0].stop()
+            self.root.after(0, lambda: self.snap_drag_btn.configure(text="Action"))
+            self.root.after(0, lambda: self.show_overlay("Cancelled", force=True))
+            self.stop_all_macros()
+
+        # Start listener
+        listener = mouse.Listener(on_click=on_click)
+        listener_ref[0] = listener
+        listener.start()
+
+        # ESC to cancel
+        keyboard.on_press_key('esc', lambda e: on_esc(), suppress=False)
 
     def _show_direction_picker(self):
         """Show radial compass popup with hover detection using images"""
@@ -2885,7 +3064,7 @@ class MainApp:
 
     def on_key_press(self, event):
         print(f"[DEBUG] on_key_press called: key={event.keysym}, recording_stop={self.recording_stop}")
-        if not self.recording_triggernade and not self.recording_mine and not self.recording_dc_both and not self.recording_dc_outbound and not self.recording_dc_inbound and not self.recording_tamper and not self.recording_stop:
+        if not self.recording_triggernade and not self.recording_mine and not self.recording_snap and not self.recording_dc_both and not self.recording_dc_outbound and not self.recording_dc_inbound and not self.recording_tamper and not self.recording_stop:
             print("[DEBUG] on_key_press: early return - no recording flags set")
             return
 
@@ -2960,6 +3139,10 @@ class MainApp:
                 self.mine_hotkey_var.set("")
                 self.mine_record_btn.configure(text="Set")
                 self.recording_mine = False
+            elif self.recording_snap:
+                self.snap_hotkey_var.set("")
+                self.snap_record_btn.configure(text="Keybind")
+                self.recording_snap = False
             elif self.recording_stop:
                 self.stop_hotkey_var.set("")
                 self.stop_record_btn.configure(text="Set")
@@ -2995,6 +3178,7 @@ class MainApp:
             all_hotkey_vars = [
                 self.triggernade_hotkey_var,
                 self.mine_hotkey_var,
+                self.snap_hotkey_var,
                 self.stop_hotkey_var,
                 self.dc_both_hotkey_var,
                 self.dc_outbound_hotkey_var,
@@ -3011,8 +3195,12 @@ class MainApp:
                 self.recording_triggernade = False
             elif self.recording_mine:
                 self.mine_hotkey_var.set(hotkey)
-                self.mine_record_btn.configure(text="Record")
+                self.mine_record_btn.configure(text="Keybind")
                 self.recording_mine = False
+            elif self.recording_snap:
+                self.snap_hotkey_var.set(hotkey)
+                self.snap_record_btn.configure(text="Keybind")
+                self.recording_snap = False
             elif self.recording_stop:
                 self.stop_hotkey_var.set(hotkey)
                 self.stop_record_btn.configure(text="Record")
@@ -3394,6 +3582,9 @@ class MainApp:
         # Triggernade settings
         self.config["triggernade_hotkey"] = self.triggernade_hotkey_var.get()
         self.config["triggernade_repeat"] = self.triggernade_repeat_var.get()
+        
+        # Snaphook settings
+        self.config["snap_hotkey"] = self.snap_hotkey_var.get()
         self.config["triggernade_q_spam"] = self.triggernade_q_spam_var.get()
         self.config["wait_before_cycle"] = self.wait_before_cycle_var.get()
         self.config["trig_dc_throws"] = self.trig_dc_throws_var.get()
@@ -3725,6 +3916,7 @@ class MainApp:
         self.dc_inbound_hotkey_registered = None
         self.tamper_hotkey_registered = None
         self.mine_hotkey_registered = None
+        self.snap_hotkey_registered = None
         # Alt+hotkey for re-recording positions
         self.trig_rerecord_registered = None
         self.mine_rerecord_registered = None
@@ -3749,6 +3941,14 @@ class MainApp:
                 print(f"[HOTKEY] Mine registered OK: '{mine_hk}' -> {self.mine_hotkey_registered}")
             except Exception as e:
                 print(f"[HOTKEY] FAILED mine '{mine_hk}': {e}")
+
+        snap_hk = self.snap_hotkey_var.get()
+        if snap_hk and snap_hk != "Press key...":
+            try:
+                self.snap_hotkey_registered = keyboard.add_hotkey(snap_hk, self.on_snap_hotkey, suppress=False)
+                print(f"[HOTKEY] Snaphook registered OK: '{snap_hk}' -> {self.snap_hotkey_registered}")
+            except Exception as e:
+                print(f"[HOTKEY] FAILED snaphook '{snap_hk}': {e}")
 
         # Register quick disconnect hotkeys (use on_press_key so they work while other keys held)
         dc_both_hk = self.dc_both_hotkey_var.get()
@@ -4091,6 +4291,62 @@ class MainApp:
                 threading.Thread(target=self.run_mine_macro, daemon=True).start()
         finally:
             self._mine_lock.release()
+
+    def on_snap_hotkey(self):
+        """Execute snaphook drag action"""
+        print(f"[SNAPHOOK] Hotkey pressed!")
+        if not self.snap_drag_start or not self.snap_drag_end:
+            print("[SNAPHOOK] Drag positions not set!")
+            self.root.after(0, lambda: self.show_overlay("Snaphook not configured!", force=True))
+            return
+        
+        self.root.after(0, lambda: self.show_overlay("Snaphook executing...", force=True))
+        threading.Thread(target=self.execute_snap_action, daemon=True).start()
+
+    def execute_snap_action(self):
+        """Execute the snaphook action: open inv, drag item, close inv"""
+        from pynput.mouse import Controller as MouseController, Button as MouseButton
+        from pynput.keyboard import Controller as KeyboardController, Key
+        import time
+        
+        pynput_mouse = MouseController()
+        pynput_keyboard = KeyboardController()
+        
+        try:
+            print(f"[SNAPHOOK] Opening inventory...")
+            # Open inventory (TAB key)
+            pynput_keyboard.press(Key.tab)
+            time.sleep(0.05)
+            pynput_keyboard.release(Key.tab)
+            time.sleep(0.3)  # Wait for inventory to open
+            
+            print(f"[SNAPHOOK] Dragging from {self.snap_drag_start} to {self.snap_drag_end}")
+            # Move to start position and wait
+            pynput_mouse.position = self.snap_drag_start
+            time.sleep(0.05)
+            
+            # Press and hold, then drag with curve
+            pynput_mouse.press(MouseButton.left)
+            time.sleep(0.05)  # Hold for a moment before dragging
+            
+            # Use curved drag like the other actions
+            self.curved_drag(self.snap_drag_start, self.snap_drag_end, steps=20, step_delay=5)
+            
+            # Release after drag completes
+            pynput_mouse.release(MouseButton.left)
+            time.sleep(0.1)
+            
+            print(f"[SNAPHOOK] Closing inventory...")
+            # Close inventory (TAB key)
+            pynput_keyboard.press(Key.tab)
+            time.sleep(0.05)
+            pynput_keyboard.release(Key.tab)
+            
+            print(f"[SNAPHOOK] Complete!")
+            self.root.after(0, lambda: self.show_overlay("Snaphook complete!", force=True))
+        except Exception as e:
+            print(f"[SNAPHOOK] Error: {e}")
+            self.root.after(0, lambda: self.show_overlay(f"Snaphook error: {e}", force=True))
 
     def run_mine_macro(self):
         """
